@@ -1,2 +1,4 @@
 .env
 lms-venv
+__pycache__/
+*.db
