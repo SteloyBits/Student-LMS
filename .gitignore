@@ -2,3 +2,4 @@
 lms-venv
 __pycache__/
 *.db
+.env.local
