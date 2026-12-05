@@ -18,7 +18,7 @@ def _build_database_url() -> str:
 
     db_user = os.getenv("USER", "").strip()
     db_password = os.getenv("DATABASE_PASSWORD", "").strip()
-    db_location = os.getenv("HOST", "localhost).strip() or "localhost"
+    db_location = os.getenv("HOST", "localhost").strip() or "localhost"
     db_port = os.getenv("PORT").strip() or 3306
     db_name = os.getenv("DATABASE", "").strip()
 
