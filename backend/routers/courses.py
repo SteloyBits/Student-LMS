@@ -33,7 +33,6 @@ def get_all_courses(db: Session = Depends(get_db)):
     include_in_schema=False,
 )
 def create_course(payload: CourseCreate, db: Session = Depends(get_db)):
-    new_course = Course(**payload.dict())
 
     new_course = Course(**payload.model_dump())
     db.add(new_course)
