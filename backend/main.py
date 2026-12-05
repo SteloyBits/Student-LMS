@@ -8,11 +8,11 @@ from fastapi.staticfiles import StaticFiles
 try:
     from backend import models
     from backend.database import Base, engine
-    from backend.routers import auth
+    from backend.routers import auth, courses
 except ImportError:
     import models
     from database import Base, engine
-    from routers import auth
+    from routers import auth, courses
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(courses.router)
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 if FRONTEND_DIR.exists():

@@ -28,11 +28,18 @@ class CourseBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=150)
     category: Optional[str] = Field(default=None, max_length=50)
     description: str = Field(..., min_length=1, max_length=250)
-    instructor_id: int
+    instructor_id: Optional[int] = None
 
 
 class CourseCreate(CourseBase):
     pass
+
+
+class CourseUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    category: Optional[str] = Field(default=None, max_length=50)
+    description: Optional[str] = Field(default=None, min_length=1, max_length=250)
+    instructor_id: Optional[int] = None
 
 
 class CourseOut(CourseBase):
