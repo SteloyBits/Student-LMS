@@ -25,7 +25,7 @@ def _build_database_url() -> str:
     if db_user and db_name and db_user != "YOUR_DB_USERNAME_HERE":
         encoded_password = quote_plus(db_password)
         auth_part = f"{db_user}:{encoded_password}" if db_password else db_user
-        return f"mysql+pymysql://{auth_part}@{db_location}:{db_port}/{db_name}"
+        return f"postgresql://{auth_part}@{db_location}:{db_port}/{db_name}"
 
     # Fallback to local SQLite database when .env is not yet configured
     sqlite_path = ROOT_DIR / "lms.db"
