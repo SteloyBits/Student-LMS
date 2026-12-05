@@ -18,13 +18,14 @@ def _build_database_url() -> str:
 
     db_user = os.getenv("USER", "").strip()
     db_password = os.getenv("DATABASE_PASSWORD", "").strip()
-    db_location = os.getenv("HOST", "localhost:3306").strip() or "localhost:3306"
+    db_location = os.getenv("HOST", "localhost).strip() or "localhost"
+    db_port = os.getenv("PORT").strip() or 3306
     db_name = os.getenv("DATABASE", "").strip()
 
     if db_user and db_name and db_user != "YOUR_DB_USERNAME_HERE":
         encoded_password = quote_plus(db_password)
         auth_part = f"{db_user}:{encoded_password}" if db_password else db_user
-        return f"mysql+pymysql://{auth_part}@{db_location}/{db_name}"
+        return f"mysql+pymysql://{auth_part}@{db_location}:{db_port}/{db_name}"
 
     # Fallback to local SQLite database when .env is not yet configured
     sqlite_path = ROOT_DIR / "lms.db"
