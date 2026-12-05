@@ -1,6 +1,6 @@
 import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlmodel import Session, select
 
 try:
     from backend.database import get_db
@@ -32,7 +32,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def register(payload: UserCreate, db: Session = Depends(get_db)):
     normalized_email = payload.email.strip().lower()
 
-    existing_user = db.query(User).filter(User.email == normalized_email).first()
+    existing_user = db.exec(select(User).where(User.email == normalized_email)).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -54,7 +54,7 @@ def register(payload: UserCreate, db: Session = Depends(get_db)):
 def login(payload: UserLogin, db: Session = Depends(get_db)):
     normalized_email = payload.email.strip().lower()
 
-    user = db.query(User).filter(User.email == normalized_email).first()
+    user = db.exec(select(User).where(User.email == normalized_email)).first()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -66,7 +66,7 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
 
 @router.get("/users/{user_id}", response_model=UserOut)
 def get_user(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.get(User, user_id)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

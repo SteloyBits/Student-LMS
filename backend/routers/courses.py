@@ -1,7 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy.orm import Session
+from sqlmodel import Session, select
 
 try:
     from backend.database import get_db
@@ -14,16 +14,20 @@ except ImportError:
 
 router = APIRouter(prefix="/courses", tags=["Courses"])
 
-@router.get("/", response_model=list[CourseOut])
-def get_all_courses(db: Session = Depends(get_db)):
-    courses = db.query(Course).all()
-    if not courses:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No courses found",
-       )
 
-    return courses
+@router.get("/", response_model=list[CourseOut])
+def get_all_courses(
+    category: Optional[str] = None,
+    instructor_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    statement = select(Course)
+    if category:
+        statement = statement.where(Course.category == category)
+    if instructor_id is not None:
+        statement = statement.where(Course.instructor_id == instructor_id)
+    return db.exec(statement).all()
+
 
 @router.post("/", response_model=CourseOut, status_code=status.HTTP_201_CREATED)
 @router.post(
@@ -33,8 +37,14 @@ def get_all_courses(db: Session = Depends(get_db)):
     include_in_schema=False,
 )
 def create_course(payload: CourseCreate, db: Session = Depends(get_db)):
+    instructor = db.get(User, payload.instructor_id)
+    if not instructor:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Instructor not found",
+        )
 
-    new_course = Course(**payload.model_dump())
+    new_course = Course.model_validate(payload)
     db.add(new_course)
     db.commit()
     db.refresh(new_course)
@@ -43,7 +53,7 @@ def create_course(payload: CourseCreate, db: Session = Depends(get_db)):
 
 @router.get("/{course_id}", response_model=CourseOut)
 def get_course(course_id: int, db: Session = Depends(get_db)):
-    course = db.query(Course).filter(Course.id == course_id).first()
+    course = db.get(Course, course_id)
     if not course:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -58,7 +68,7 @@ def update_course(
     payload: CourseUpdate,
     db: Session = Depends(get_db),
 ):
-    course = db.query(Course).filter(Course.id == course_id).first()
+    course = db.get(Course, course_id)
     if not course:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -67,16 +77,15 @@ def update_course(
 
     updates = payload.model_dump(exclude_unset=True)
     if "instructor_id" in updates and updates["instructor_id"] is not None:
-        instructor = db.query(User).filter(User.id == updates["instructor_id"]).first()
+        instructor = db.get(User, updates["instructor_id"])
         if not instructor:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Instructor not found",
             )
 
-    for field, value in updates.items():
-        setattr(course, field, value)
-
+    course.sqlmodel_update(updates)
+    db.add(course)
     db.commit()
     db.refresh(course)
     return course
@@ -84,7 +93,7 @@ def update_course(
 
 @router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_course(course_id: int, db: Session = Depends(get_db)):
-    course = db.query(Course).filter(Course.id == course_id).first()
+    course = db.get(Course, course_id)
     if not course:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

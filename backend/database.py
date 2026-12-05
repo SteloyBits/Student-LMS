@@ -3,8 +3,8 @@ from pathlib import Path
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy import text
+from sqlmodel import Session, SQLModel, create_engine
 
 # Load environment variables from project root (.env first, then .env.local override)
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -40,7 +40,7 @@ def _build_database_url() -> str:
             if pg_host not in ("localhost", "127.0.0.1")
             else ""
         )
-        return f"postgresql+psycopg://{auth_part}@{pg_host}:{pg_port}/{pg_db}"
+        return f"postgresql+psycopg://{auth_part}@{pg_host}:{pg_port}/{pg_db}{ssl_query}"
 
     # MySQL configuration fallback (from .env)
     mysql_user = (os.getenv("DB_USER") or "").strip()
@@ -63,29 +63,41 @@ DATABASE_URL = _build_database_url()
 connect_args: dict = {}
 if DATABASE_URL.startswith("sqlite"):
     connect_args["check_same_thread"] = False
-elif DATABASE_URL.startswith("postgresql+psycopg://") and ":5432/" in DATABASE_URL:
-    # Disable server-side prepared statements when using Supabase Transaction Pooler (port 6543)
+elif DATABASE_URL.startswith("postgresql+psycopg://") and (
+    "pooler.supabase.com" in DATABASE_URL or ":6543/" in DATABASE_URL
+):
     connect_args["prepare_threshold"] = None
 
 engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-Base = declarative_base()
-
 
 def get_db():
-    db = SessionLocal()
+    with Session(engine) as session:
+        yield session
+
+
+def create_tables(target_engine=None) -> None:
+    # Ensure all SQLModel table classes are imported and registered on SQLModel.metadata
     try:
-        yield db
-    finally:
-        db.close()
+        from backend import models  # noqa: F401
+    except ImportError:
+        import models  # noqa: F401
+
+    SQLModel.metadata.create_all(target_engine or engine)
 
 
-#create tables
-def create_tables():
-    Base.metadata.create_all(bind=engine)
-    print("Tables created successfully", DATABASE_URL)
+def test_connection() -> None:
+    query = (
+        text("SELECT sqlite_version();")
+        if DATABASE_URL.startswith("sqlite")
+        else text("SELECT version();")
+    )
+    with engine.connect() as conn:
+        db_version = conn.execute(query).scalar()
+        print("Connected to:", db_version)
 
 
-create_tables()
+if __name__ == "__main__":
+    test_connection()
+    create_tables()
+    print("Tables created successfully on:", engine.url.render_as_string(hide_password=True))

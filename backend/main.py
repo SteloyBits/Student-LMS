@@ -6,18 +6,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 try:
-    from backend import models
-    from backend.database import Base, engine
+    from backend.database import create_tables
     from backend.routers import auth, courses
 except ImportError:
-    import models
-    from database import Base, engine
+    from database import create_tables
     from routers import auth, courses
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    create_tables()
     yield
 
 

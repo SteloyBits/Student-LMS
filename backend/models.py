@@ -1,61 +1,97 @@
-from sqlalchemy import Boolean, Column, Enum, ForeignKey, Integer, String, TIMESTAMP, func
+from datetime import datetime
+from enum import Enum as PyEnum
+from typing import Optional
 
-try:
-    from backend.database import Base
-except ImportError:
-    from database import Base
+from sqlalchemy import Column, Enum as SAEnum, TIMESTAMP, func
+from sqlmodel import Field, SQLModel
 
 
-class User(Base):
+class MaterialType(str, PyEnum):
+    DOCUMENT = "Document"
+    VIDEO = "Video"
+    QUIZ = "Quiz"
+    ASSIGNMENT = "Assignment"
+
+
+class User(SQLModel, table=True):
     __tablename__ = "users"
 
-    id = Column(Integer, primary_key=True, index=True)
-    full_name = Column(String(150), nullable=False)
-    email = Column(String(250), nullable=False, unique=True, index=True)
-    hashed_password = Column(String(250), nullable=False)
-    created_at = Column(TIMESTAMP, nullable=False, server_default=func.now())
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    full_name: str = Field(max_length=150, nullable=False)
+    email: str = Field(max_length=250, unique=True, index=True, nullable=False)
+    hashed_password: str = Field(max_length=250, nullable=False)
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(
+            TIMESTAMP(timezone=True),
+            nullable=False,
+            server_default=func.now(),
+        ),
+    )
 
 
-class Course(Base):
+class Course(SQLModel, table=True):
     __tablename__ = "courses"
 
-    id = Column(Integer, primary_key=True, index=True)
-    title = Column(String(150), nullable=False, index=True)
-    category = Column(String(50), nullable=True, index=True)
-    description = Column(String(250), nullable=False)
-    instructor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    created_at = Column(TIMESTAMP, server_default=func.now())
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    title: str = Field(max_length=150, index=True, nullable=False)
+    category: Optional[str] = Field(default=None, max_length=50, index=True)
+    description: str = Field(max_length=250, nullable=False)
+    instructor_id: int = Field(foreign_key="users.id", nullable=False)
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(TIMESTAMP(timezone=True), server_default=func.now()),
+    )
 
 
-class Material(Base):
+class Material(SQLModel, table=True):
     __tablename__ = "materials"
 
-    id = Column(Integer, primary_key=True, index=True)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
-    title = Column(String(150), nullable=False)
-    material_type = Column(
-        Enum("Document", "Video", "Quiz", "Assignment", name="material_type_enum"),
-        nullable=False,
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    course_id: int = Field(foreign_key="courses.id", nullable=False)
+    title: str = Field(max_length=150, nullable=False)
+    material_type: MaterialType = Field(
+        sa_column=Column(
+            SAEnum(
+                MaterialType,
+                values_callable=lambda enum_cls: [member.value for member in enum_cls],
+                name="material_type_enum",
+            ),
+            nullable=False,
+        )
     )
-    resource_url = Column(String(500), nullable=False)
-    created_at = Column(TIMESTAMP, server_default=func.now())
+    resource_url: str = Field(max_length=500, nullable=False)
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(TIMESTAMP(timezone=True), server_default=func.now()),
+    )
 
 
-class Enrollment(Base):
+class Enrollment(SQLModel, table=True):
     __tablename__ = "enrollments"
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
-    enrolled_at = Column(TIMESTAMP, server_default=func.now())
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    user_id: int = Field(foreign_key="users.id", nullable=False)
+    course_id: int = Field(foreign_key="courses.id", nullable=False)
+    enrolled_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(TIMESTAMP(timezone=True), server_default=func.now()),
+    )
 
 
-class Progress(Base):
+class Progress(SQLModel, table=True):
     __tablename__ = "progress"
 
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
-    material_id = Column(Integer, ForeignKey("materials.id"), nullable=False)
-    is_completed = Column(Boolean, default=False)
-    updated_at = Column(TIMESTAMP, server_default=func.now(), onupdate=func.now())
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    user_id: int = Field(foreign_key="users.id", nullable=False)
+    course_id: int = Field(foreign_key="courses.id", nullable=False)
+    material_id: int = Field(foreign_key="materials.id", nullable=False)
+    is_completed: bool = Field(default=False)
+    updated_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(
+            TIMESTAMP(timezone=True),
+            server_default=func.now(),
+            onupdate=func.now(),
+        ),
+    )
