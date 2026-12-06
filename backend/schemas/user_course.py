@@ -1,7 +1,12 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field
+
+try:
+    from backend.models import MaterialType
+except ImportError:
+    from models import MaterialType
 
 
 class UserCreate(BaseModel):
@@ -32,7 +37,7 @@ class CourseBase(BaseModel):
 
 
 class CourseCreate(CourseBase):
-    pass
+    instructor_id: int
 
 
 class CourseUpdate(BaseModel):
@@ -47,3 +52,39 @@ class CourseOut(CourseBase):
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MaterialBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=150)
+    material_type: MaterialType
+    resource_url: str = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        validation_alias=AliasChoices("resource_url", "material_url"),
+    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
+class MaterialCreate(MaterialBase):
+    pass
+
+
+class MaterialOut(MaterialBase):
+    id: int
+    course_id: int
+    created_at: Optional[datetime] = None
+
+
+class MaterialUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    material_type: Optional[MaterialType] = None
+    resource_url: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=500,
+        validation_alias=AliasChoices("resource_url", "material_url"),
+    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)

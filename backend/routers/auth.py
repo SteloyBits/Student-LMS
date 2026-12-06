@@ -9,7 +9,7 @@ try:
 except ImportError:
     from database import get_db
     from models import User
-    from schemas.user_course import UserCreate, UserLogin, UserOut
+    from backend.schemas.user_course import UserCreate, UserLogin, UserOut
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 

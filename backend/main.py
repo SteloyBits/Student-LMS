@@ -7,10 +7,10 @@ from fastapi.staticfiles import StaticFiles
 
 try:
     from backend.database import create_tables
-    from backend.routers import auth, courses
+    from backend.routers import auth, courses, materials
 except ImportError:
     from database import create_tables
-    from routers import auth, courses
+    from routers import auth, courses, materials
 
 
 @asynccontextmanager
@@ -36,6 +36,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(courses.router)
+app.include_router(materials.router)
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 if FRONTEND_DIR.exists():
