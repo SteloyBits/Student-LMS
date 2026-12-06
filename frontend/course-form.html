@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Course | Student LMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+    <div class="logo">Student<span>LMS</span></div>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="dashboard.html">Dashboard</a>
+    </nav>
+</header>
+
+<section class="dashboard">
+    <div class="welcome">
+        <h1>Create a New Course 📚</h1>
+        <p>Share your knowledge and learning materials.</p>
+    </div>
+
+    <div class="add-course">
+        <form id="createCourseForm">
+
+            <label for="title">Course Title</label>
+            <input type="text" id="title"
+                placeholder="Enter course title" required>
+
+            <label for="description">Course Description</label>
+            <textarea id="description"
+                placeholder="Describe the course" required></textarea>
+
+            <label for="category">Course Category</label>
+            <input type="text" id="category"
+                placeholder="e.g. Web Development" required>
+
+            <label for="materials">Learning Materials</label>
+            <textarea id="materials"
+                placeholder="Enter learning materials, one per line"
+                required></textarea>
+
+            <button type="submit" class="primary-btn">
+                Create Course
+            </button>
+
+        </form>
+
+        <p id="message"></p>
+    </div>
+</section>
+
+<footer>
+    <p>© 2026 Student LMS. Learn. Grow. Succeed.</p>
+</footer>
+
+<script src="js/course-form.js"></script>
+
+</body>
+</html>

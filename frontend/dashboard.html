@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student LMS | Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+    <div class="logo">Student<span>LMS</span></div>
+    <nav>
+        <a href="index.html">Home</a>
+        <a href="dashboard.html">Dashboard</a>
+    </nav>
+</header>
+
+<section class="dashboard">
+    <div class="welcome">
+        <h1>Welcome to Your Learning Dashboard 👋</h1>
+        <p>Discover courses and continue your learning journey.</p>
+    </div>
+
+    <div class="stats">
+        <div class="stat-card">
+            <h2 id="totalCourses">0</h2>
+            <p>Available Courses</p>
+            
+        </div>
+        <div class="stat-card">
+            <h2 id="completedCourses">0</h2>
+            <p>Completed Courses</p>
+        </div>
+        <div class="stat-card">
+            <h2 id="learningProgress">0%</h2>
+            <p>Learning Progress</p>
+        </div>
+    </div>
+
+    <div class="course-header">
+        <h2>Available Courses</h2>
+        <input
+            type="text"
+            id="searchCourse"
+            placeholder="Search courses..."
+        >
+    </div>
+
+    <div class="course-grid" id="courseList"></div>
+
+    <section class="add-course">
+        <h2>Create a New Course</h2>
+
+        <form id="courseForm">
+            <input
+                type="text"
+                id="courseTitle"
+                placeholder="Course Title"
+                required
+            >
+
+            <textarea
+                id="courseDescription"
+                placeholder="Course Description"
+                required
+            ></textarea>
+
+            <input
+                type="text"
+                id="courseCategory"
+                placeholder="Course Category"
+                required
+            >
+
+            <button type="submit" class="primary-btn">
+                Add Course
+            </button>
+        </form>
+
+        <p id="message"></p>
+    </section>
+</section>
+
+<footer>
+    <p>© 2026 Student LMS. Learn. Grow. Succeed.</p>
+</footer>
+
+<script src="js/dashboard.js"></script>
+
+</body>
+</html>
