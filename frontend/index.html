@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome | LearnHub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p id="message" role="status" hidden></p>
+  <main>
+    <h1>LearnHub</h1>
+    <p>Create courses, add learning materials and track your progress.</p>
+    <div class="split">
+      <form id="login-form">
+        <h2>Log in</h2>
+        <label>Email <input type="email" name="email" required></label>
+        <label>Password <input type="password" name="password" required></label>
+        <button class="primary">Log in</button>
+      </form>
+      <form id="register-form">
+        <h2>Create an account</h2>
+        <label>Username <input name="username" required minlength="3"></label>
+        <label>Email <input type="email" name="email" required></label>
+        <label>Password <input type="password" name="password" required minlength="6"></label>
+        <button class="primary">Register</button>
+      </form>
+    </div>
+  </main>
+  <script src="auth.js"></script>
+</body>
+</html>
