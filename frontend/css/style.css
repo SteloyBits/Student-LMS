@@ -475,3 +475,52 @@ footer {
         padding: 30px 22px;
     }
 }
+
+/* Softened background image + indigo hue overlay for index, login, and dashboard */
+body.has-bg-image {
+    position: relative;
+    background: transparent;
+}
+
+body.has-bg-image::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image:
+        linear-gradient(
+            135deg,
+            rgba(241, 245, 255, 0.85) 0%,
+            rgba(224, 231, 255, 0.82) 50%,
+            rgba(238, 242, 255, 0.87) 100%
+        ),
+        url("../images/hero-bg.jpg");
+    background-size: cover;
+    background-position: center 25%;
+    background-repeat: no-repeat;
+}
+
+body.has-bg-image header,
+body.has-bg-image footer {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(8px);
+}
+
+body.has-bg-image .auth-card,
+body.has-bg-image .course-card,
+body.has-bg-image .stat-card,
+body.has-bg-image .add-course {
+    background: rgba(255, 255, 255, 0.93);
+    backdrop-filter: blur(6px);
+}
+
+body.has-bg-image .hero-image {
+    background: rgba(224, 231, 255, 0.78);
+    backdrop-filter: blur(6px);
+}
+
+body.has-bg-image .hero-text > p:not(.tagline),
+body.has-bg-image .section-text,
+body.has-bg-image .welcome p {
+    color: #334155;
+}
