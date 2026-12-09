@@ -19,6 +19,7 @@ try:
         UserCreate,
         UserLogin,
         UserOut,
+        UserRoleUpdate,
     )
 except ImportError:
     from schemas.learning import (
@@ -41,11 +42,13 @@ except ImportError:
         UserCreate,
         UserLogin,
         UserOut,
+        UserRoleUpdate,
     )
 
 __all__ = [
     "UserCreate",
     "UserLogin",
+    "UserRoleUpdate",
     "UserOut",
     "CourseBase",
     "CourseCreate",

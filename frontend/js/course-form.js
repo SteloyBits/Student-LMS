@@ -10,8 +10,6 @@ function showFormMessage(text, isError = false) {
     message.style.color = isError ? "#dc2626" : "#16a34a";
 }
 
-// Parses a line from the Learning Materials textarea:
-// Supports "Title | Video | https://...", "Title - https://...", raw URL, or plain Title.
 function parseMaterialLine(rawLine, index) {
     const line = rawLine.trim();
     let title = line;
@@ -56,7 +54,24 @@ function parseMaterialLine(rawLine, index) {
     return { title, material_type, resource_url };
 }
 
-async function prefillEditCourse() {
+async function guardAndPrefillCourseForm() {
+    // Wait for authoritative user & role verification from backend
+    const verifiedUser = await waitForVerifiedSession();
+
+    if (!verifiedUser || !verifiedUser.id) {
+        const nextUrl = encodeURIComponent(
+            `course-form.html${window.location.search}`
+        );
+        window.location.href = `login.html?next=${nextUrl}`;
+        return;
+    }
+
+    if (!canCreateCourses(verifiedUser)) {
+        // Ordinary 'user' role cannot access course creation/editing interface
+        window.location.href = "dashboard.html";
+        return;
+    }
+
     if (!editCourseId) return;
 
     const heading = document.querySelector(".welcome h1");
@@ -73,6 +88,10 @@ async function prefillEditCourse() {
 
     try {
         const course = await apiRequest(`/courses/${editCourseId}`);
+        if (!canManageCourse(course, verifiedUser)) {
+            window.location.href = `course-details.html?id=${editCourseId}`;
+            return;
+        }
         document.getElementById("title").value = course.title || "";
         document.getElementById("description").value = course.description || "";
         document.getElementById("category").value = course.category || "";
@@ -85,9 +104,9 @@ form.addEventListener("submit", async function (event) {
     event.preventDefault();
     showFormMessage("");
 
-    const user = await ensureAuthenticated();
-    if (!user) {
-        showFormMessage("Please sign in to save your course.", true);
+    const user = await waitForVerifiedSession();
+    if (!user || !canCreateCourses(user)) {
+        window.location.href = "dashboard.html";
         return;
     }
 
@@ -151,4 +170,4 @@ form.addEventListener("submit", async function (event) {
     }
 });
 
-prefillEditCourse();
+guardAndPrefillCourseForm();

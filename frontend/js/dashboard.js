@@ -2,6 +2,8 @@ const courseList = document.getElementById("courseList");
 const courseForm = document.getElementById("courseForm");
 const searchCourse = document.getElementById("searchCourse");
 const messageEl = document.getElementById("message");
+const adminUsersList = document.getElementById("adminUsersList");
+const adminRoleMessage = document.getElementById("adminRoleMessage");
 
 let allCourses = [];
 let enrollmentMap = new Map(); // course_id -> percent
@@ -10,6 +12,12 @@ function showDashboardMessage(text, isError = false) {
     if (!messageEl) return;
     messageEl.textContent = text;
     messageEl.style.color = isError ? "#dc2626" : "#16a34a";
+}
+
+function showAdminMessage(text, isError = false) {
+    if (!adminRoleMessage) return;
+    adminRoleMessage.textContent = text;
+    adminRoleMessage.style.color = isError ? "#dc2626" : "#16a34a";
 }
 
 async function loadDashboard(searchQuery = "") {
@@ -43,7 +51,10 @@ function displayCourses(courseData) {
     courseList.innerHTML = "";
 
     if (!courseData || courseData.length === 0) {
-        courseList.innerHTML = `<p style="color:#64748b;grid-column:1 / -1;">No courses found. Create one below to get started!</p>`;
+        const emptyHint = canCreateCourses()
+            ? "No courses found. Create one below to get started!"
+            : "No courses are available right now.";
+        courseList.innerHTML = `<p style="color:#64748b;grid-column:1 / -1;">${emptyHint}</p>`;
         return;
     }
 
@@ -108,35 +119,108 @@ function updateStats(coursesForCount, enrolledCourses) {
     }
 }
 
-courseForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
-    showDashboardMessage("");
-
-    const user = await ensureAuthenticated();
-    if (!user) {
-        showDashboardMessage("Please sign in to create a course.", true);
+async function loadAdminUsers() {
+    if (!adminUsersList || !isAdminUser()) {
+        if (adminUsersList) adminUsersList.innerHTML = "";
         return;
     }
 
-    const title = document.getElementById("courseTitle").value.trim();
-    const description = document.getElementById("courseDescription").value.trim();
-    const category = document.getElementById("courseCategory").value.trim();
+    try {
+        const users = await apiRequest("/auth/users");
+        const currentUid = getStoredUserId();
+
+        adminUsersList.innerHTML = `
+            <table class="user-role-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Current Role</th>
+                        <th>Change Role</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${users
+                        .map((u) => {
+                            const role = String(u.role || "user").toLowerCase();
+                            const isSelf = u.id === currentUid;
+                            return `
+                                <tr>
+                                    <td>${esc(u.full_name)}${isSelf ? " <em>(You)</em>" : ""}</td>
+                                    <td>${esc(u.email)}</td>
+                                    <td><span class="role-badge role-${esc(role)}">${esc(role)}</span></td>
+                                    <td>
+                                        <select id="roleSelect-${u.id}" class="role-select">
+                                            <option value="user" ${role === "user" ? "selected" : ""}>user</option>
+                                            <option value="instructor" ${role === "instructor" ? "selected" : ""}>instructor</option>
+                                            <option value="admin" ${role === "admin" ? "selected" : ""}>admin</option>
+                                        </select>
+                                        <button type="button" class="primary-btn" style="padding:8px 14px;font-size:13px;" onclick="changeUserRole(${u.id})">
+                                            Save
+                                        </button>
+                                    </td>
+                                </tr>
+                            `;
+                        })
+                        .join("")}
+                </tbody>
+            </table>
+        `;
+    } catch (err) {
+        adminUsersList.innerHTML = `<p style="color:#dc2626;">Unable to load users: ${esc(err.message)}</p>`;
+    }
+}
+
+async function changeUserRole(targetUserId) {
+    showAdminMessage("");
+    const selectEl = document.getElementById(`roleSelect-${targetUserId}`);
+    if (!selectEl) return;
 
     try {
-        const created = await apiRequest("/courses", "POST", {
-            title,
-            description,
-            category: category || null,
-            instructor_id: user.id,
+        const updated = await apiRequest(`/auth/users/${targetUserId}/role`, "PATCH", {
+            role: selectEl.value,
         });
-
-        courseForm.reset();
-        showDashboardMessage(`Course "${created.title}" added successfully!`);
-        await loadDashboard(searchCourse.value.trim());
+        showAdminMessage(`Updated ${updated.full_name}'s role to "${updated.role}".`);
+        if (updated.id === getStoredUserId()) {
+            saveUserSession(updated, true);
+        }
+        await loadAdminUsers();
     } catch (err) {
-        showDashboardMessage(err.message, true);
+        showAdminMessage(err.message, true);
     }
-});
+}
+
+if (courseForm) {
+    courseForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        showDashboardMessage("");
+
+        const user = getStoredUser();
+        if (!user || !canCreateCourses(user)) {
+            showDashboardMessage("Only instructors and administrators can create courses.", true);
+            return;
+        }
+
+        const title = document.getElementById("courseTitle").value.trim();
+        const description = document.getElementById("courseDescription").value.trim();
+        const category = document.getElementById("courseCategory").value.trim();
+
+        try {
+            const created = await apiRequest("/courses", "POST", {
+                title,
+                description,
+                category: category || null,
+                instructor_id: user.id,
+            });
+
+            courseForm.reset();
+            showDashboardMessage(`Course "${created.title}" added successfully!`);
+            await loadDashboard(searchCourse.value.trim());
+        } catch (err) {
+            showDashboardMessage(err.message, true);
+        }
+    });
+}
 
 let searchDebounce = null;
 searchCourse.addEventListener("input", function () {
@@ -168,9 +252,14 @@ function viewCourse(id) {
 
 window.enrollAndOpen = enrollAndOpen;
 window.viewCourse = viewCourse;
+window.changeUserRole = changeUserRole;
 
 window.addEventListener("lms:auth-changed", () => {
     loadDashboard(searchCourse.value.trim());
+    loadAdminUsers();
 });
 
 loadDashboard();
+waitForVerifiedSession().then(() => {
+    loadAdminUsers();
+});

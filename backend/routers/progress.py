@@ -6,14 +6,27 @@ from sqlmodel import Session, select
 
 try:
     from backend.database import get_db
-    from backend.models import Course, Material, Progress, User
+    from backend.models import Course, Material, Progress, User, UserRole
+    from backend.routers.auth import get_current_user, get_user_role
     from backend.schemas.learning import ProgressCreate, ProgressOut, ProgressUpdate
 except ImportError:
     from database import get_db
-    from models import Course, Material, Progress, User
+    from models import Course, Material, Progress, User, UserRole
+    from routers.auth import get_current_user, get_user_role
     from schemas.learning import ProgressCreate, ProgressOut, ProgressUpdate
 
 router = APIRouter(tags=["Progress"])
+
+
+def _assert_self_or_admin(db: Session, current_user: User, target_user_id: int) -> None:
+    if current_user.id == target_user_id:
+        return
+    if get_user_role(db, current_user.id) == UserRole.ADMIN:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You can only update your own learning progress.",
+    )
 
 
 def _upsert_progress(
@@ -78,7 +91,12 @@ def list_progress(
     status_code=status.HTTP_201_CREATED,
     include_in_schema=False,
 )
-def record_progress(payload: ProgressCreate, db: Session = Depends(get_db)):
+def record_progress(
+    payload: ProgressCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _assert_self_or_admin(db, current_user, payload.user_id)
     return _upsert_progress(
         db=db,
         user_id=payload.user_id,
@@ -141,8 +159,10 @@ def update_material_progress(
     course_id: int,
     material_id: int,
     payload: ProgressUpdate,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _assert_self_or_admin(db, current_user, payload.user_id)
     return _upsert_progress(
         db=db,
         user_id=payload.user_id,
@@ -160,8 +180,11 @@ def reset_material_progress(
     course_id: int,
     material_id: int,
     user_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _assert_self_or_admin(db, current_user, user_id)
+
     record = db.exec(
         select(Progress).where(
             Progress.user_id == user_id,

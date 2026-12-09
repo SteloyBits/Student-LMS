@@ -25,13 +25,14 @@ async function loadCourseCatalog() {
     courseDescriptionEl.textContent =
         "Select any course below to access its learning materials and track your progress.";
 
-    const SectionHeading = materialsList.previousElementSibling;
-    if (SectionHeading && SectionHeading.tagName === "H2") {
-        SectionHeading.textContent = "Courses Catalog";
+    const sectionHeading = materialsList.previousElementSibling;
+    if (sectionHeading && sectionHeading.tagName === "H2") {
+        sectionHeading.textContent = "Courses Catalog";
     }
 
     try {
-        const userId = getStoredUserId();
+        const verifiedUser = await waitForVerifiedSession();
+        const userId = verifiedUser ? verifiedUser.id : null;
         const [courses, enrolled] = await Promise.all([
             apiRequest("/courses"),
             userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
@@ -55,7 +56,10 @@ async function loadCourseCatalog() {
         );
 
         if (!courses.length) {
-            materialsList.innerHTML = `<p style="color:#64748b;">No courses available yet. <a href="course-form.html" style="color:#6366f1;font-weight:bold;">Create the first course →</a></p>`;
+            const createPrompt = canCreateCourses(verifiedUser)
+                ? ` <a href="course-form.html" style="color:#6366f1;font-weight:bold;">Create the first course →</a>`
+                : "";
+            materialsList.innerHTML = `<p style="color:#64748b;">No courses available yet.${createPrompt}</p>`;
             return;
         }
 
@@ -96,7 +100,8 @@ async function loadCourseDetails() {
     }
 
     try {
-        const userId = getStoredUserId();
+        const verifiedUser = await waitForVerifiedSession();
+        const userId = verifiedUser ? verifiedUser.id : null;
         const [course, materials, enrollments, progressRows] = await Promise.all([
             apiRequest(`/courses/${courseId}`),
             apiRequest(`/courses/${courseId}/materials`),
@@ -115,8 +120,8 @@ async function loadCourseDetails() {
                 .map((row) => row.material_id)
         );
 
-        renderCourseHeader(userId);
-        renderMaterials(userId);
+        renderCourseHeader(verifiedUser);
+        renderMaterials(verifiedUser);
         updateCourseProgress();
     } catch (err) {
         courseTitleEl.textContent = "Course Not Found";
@@ -126,17 +131,17 @@ async function loadCourseDetails() {
     }
 }
 
-function renderCourseHeader(userId) {
+function renderCourseHeader(verifiedUser) {
     courseTitleEl.textContent = currentCourse.title;
 
-    const isOwner = Boolean(userId && currentCourse.instructor_id === userId);
+    const canManage = canManageCourse(currentCourse, verifiedUser);
     const categoryBadge = currentCourse.category
         ? `<span style="display:inline-block;background:#e0e7ff;color:#4338ca;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:bold;margin-right:10px;">${esc(currentCourse.category)}</span>`
         : "";
 
     let controlsHtml = "";
-    if (isOwner) {
-        controlsHtml = `
+    if (canManage) {
+        controlsHtml += `
             <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;">
                 <a href="course-form.html?id=${currentCourse.id}" class="primary-btn" style="display:inline-block;font-size:14px;padding:9px 16px;">Edit Course</a>
                 <button type="button" onclick="handleDeleteCourse()" style="background:#fee2e2;color:#b91c1c;border:none;padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:bold;">Delete Course</button>
@@ -164,8 +169,8 @@ function renderCourseHeader(userId) {
     `;
 }
 
-function renderMaterials(userId) {
-    const isOwner = Boolean(userId && currentCourse.instructor_id === userId);
+function renderMaterials(verifiedUser) {
+    const canManage = canManageCourse(currentCourse, verifiedUser);
     let html = "";
 
     if (!currentMaterials.length) {
@@ -183,7 +188,7 @@ function renderMaterials(userId) {
                 ? `<p><a href="${esc(material.resource_url)}" target="_blank" rel="noopener noreferrer">Open ${esc(material.material_type)} ↗</a></p>`
                 : `<p><strong>Type:</strong> ${esc(material.material_type)}</p>`;
 
-            const deleteBtnHtml = isOwner
+            const deleteBtnHtml = canManage
                 ? `<button type="button" onclick="handleDeleteMaterial(${material.id})" style="background:#fee2e2;color:#b91c1c;margin-left:8px;">Remove</button>`
                 : "";
 
@@ -204,7 +209,7 @@ function renderMaterials(userId) {
         html += `</div>`;
     }
 
-    if (isOwner) {
+    if (canManage) {
         html += `
             <div style="border-top:1px solid #e2e8f0;padding-top:24px;margin-top:10px;">
                 <h3 style="margin-bottom:14px;">Add Learning Material</h3>

@@ -524,3 +524,68 @@ body.has-bg-image .section-text,
 body.has-bg-image .welcome p {
     color: #334155;
 }
+
+/* Role-based UI visibility: hidden by default so visitors and ordinary users never see privileged controls */
+.role-creator-only,
+.role-admin-only {
+    display: none !important;
+}
+
+body.is-course-creator .role-creator-only {
+    display: block !important;
+}
+
+body.is-admin .role-admin-only {
+    display: block !important;
+}
+
+.user-role-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+.user-role-table th,
+.user-role-table td {
+    text-align: left;
+    padding: 12px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 14px;
+}
+
+.user-role-table th {
+    color: #475569;
+    font-weight: bold;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: capitalize;
+}
+
+.role-badge.role-admin {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.role-badge.role-instructor {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.role-badge.role-user {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.role-select {
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-family: Arial, sans-serif;
+    margin-right: 8px;
+}

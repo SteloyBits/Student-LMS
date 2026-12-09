@@ -4,9 +4,9 @@ from typing import Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field
 
 try:
-    from backend.models import MaterialType
+    from backend.models import MaterialType, UserRole
 except ImportError:
-    from models import MaterialType
+    from models import MaterialType, UserRole
 
 
 class UserCreate(BaseModel):
@@ -20,10 +20,15 @@ class UserLogin(BaseModel):
     password: str = Field(..., min_length=1)
 
 
+class UserRoleUpdate(BaseModel):
+    role: UserRole
+
+
 class UserOut(BaseModel):
     id: int
     full_name: str
     email: EmailStr
+    role: UserRole = UserRole.USER
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -37,7 +42,7 @@ class CourseBase(BaseModel):
 
 
 class CourseCreate(CourseBase):
-    instructor_id: int
+    instructor_id: Optional[int] = None
 
 
 class CourseUpdate(BaseModel):

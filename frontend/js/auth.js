@@ -1,4 +1,4 @@
-// Shared API client, HTML escaping, and authentication/session manager
+// Shared API client, role helpers, and authentication/session manager
 // Loaded on index.html, login.html, signup.html, dashboard.html, course-details.html, and course-form.html
 
 const isLocalStaticServer =
@@ -11,35 +11,6 @@ function esc(value) {
     const div = document.createElement("div");
     div.textContent = value ?? "";
     return div.innerHTML;
-}
-
-async function apiRequest(path, method = "GET", body = null) {
-    const options = {
-        method,
-        headers: { "Content-Type": "application/json" },
-    };
-    if (body !== null) {
-        options.body = JSON.stringify(body);
-    }
-
-    const response = await fetch(`${API_BASE_URL}${path}`, options);
-    const data =
-        response.status === 204
-            ? null
-            : await response.json().catch(() => null);
-
-    if (!response.ok) {
-        const detail = data && data.detail;
-        const errMsg =
-            typeof detail === "string"
-                ? detail
-                : Array.isArray(detail) && detail.length > 0
-                    ? detail.map((item) => item.msg).join(", ")
-                    : `Request failed (${response.status})`;
-        throw new Error(errMsg);
-    }
-
-    return data;
 }
 
 function getStoredUserId() {
@@ -67,20 +38,88 @@ function getStoredUser() {
         // Ignore malformed JSON
     }
     const uid = getStoredUserId();
-    return uid ? { id: uid, full_name: "", email: "" } : null;
+    return uid ? { id: uid, full_name: "", email: "", role: "user" } : null;
 }
 
-function saveUserSession(userObj) {
+function getUserRole(userObj = getStoredUser()) {
+    if (!userObj || !userObj.id) return null;
+    const role = String(userObj.role || "user").toLowerCase();
+    return ["user", "instructor", "admin"].includes(role) ? role : "user";
+}
+
+function canCreateCourses(userObj = getStoredUser()) {
+    const role = getUserRole(userObj);
+    return role === "instructor" || role === "admin";
+}
+
+function isAdminUser(userObj = getStoredUser()) {
+    return getUserRole(userObj) === "admin";
+}
+
+function canManageCourse(courseObj, userObj = getStoredUser()) {
+    if (!userObj || !userObj.id || !courseObj) return false;
+    const role = getUserRole(userObj);
+    if (role === "admin") return true;
+    if (role === "instructor" && Number(courseObj.instructor_id) === Number(userObj.id)) {
+        return true;
+    }
+    return false;
+}
+
+async function apiRequest(path, method = "GET", body = null) {
+    const headers = { "Content-Type": "application/json" };
+    const storedUid = getStoredUserId();
+    if (storedUid) {
+        headers["X-User-Id"] = String(storedUid);
+    }
+
+    const options = { method, headers };
+    if (body !== null) {
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(`${API_BASE_URL}${path}`, options);
+    const data =
+        response.status === 204
+            ? null
+            : await response.json().catch(() => null);
+
+    if (!response.ok) {
+        const detail = data && data.detail;
+        const errMsg =
+            typeof detail === "string"
+                ? detail
+                : Array.isArray(detail) && detail.length > 0
+                    ? detail.map((item) => item.msg).join(", ")
+                    : `Request failed (${response.status})`;
+        throw new Error(errMsg);
+    }
+
+    return data;
+}
+
+function applyRoleVisibility(userObj = getStoredUser(), verified = false) {
+    if (!document.body) return;
+    // Only reveal privileged UI after role is verified (or immediately from fresh login response)
+    const allowCreator = verified && canCreateCourses(userObj);
+    const allowAdmin = verified && isAdminUser(userObj);
+    document.body.classList.toggle("is-course-creator", allowCreator);
+    document.body.classList.toggle("is-admin", allowAdmin);
+}
+
+function saveUserSession(userObj, verified = true) {
     localStorage.setItem("user_id", String(userObj.id));
     localStorage.setItem("user", JSON.stringify(userObj));
-    updateHeaderAuthUI();
+    applyRoleVisibility(userObj, verified);
+    updateHeaderAuthUI(verified ? userObj : null);
     window.dispatchEvent(new CustomEvent("lms:auth-changed", { detail: userObj }));
 }
 
 function clearUserSession() {
     localStorage.removeItem("user_id");
     localStorage.removeItem("user");
-    updateHeaderAuthUI();
+    applyRoleVisibility(null, false);
+    updateHeaderAuthUI(null);
     window.dispatchEvent(new CustomEvent("lms:auth-changed", { detail: null }));
 }
 
@@ -112,16 +151,25 @@ async function ensureAuthenticated() {
     return null;
 }
 
-function updateHeaderAuthUI() {
+function updateHeaderAuthUI(verifiedUser = null) {
     const header = document.querySelector("header");
     if (!header) return;
 
+    const user = verifiedUser || getStoredUser();
+    const showCreatorNav = Boolean(verifiedUser && canCreateCourses(verifiedUser));
+
     const nav = header.querySelector("nav");
-    if (nav && !nav.querySelector('a[href="course-form.html"]')) {
-        const createLink = document.createElement("a");
-        createLink.href = "course-form.html";
-        createLink.textContent = "Create Course";
-        nav.appendChild(createLink);
+    if (nav) {
+        const existingCreateLink = nav.querySelector('a[href="course-form.html"]');
+        if (showCreatorNav && !existingCreateLink) {
+            const createLink = document.createElement("a");
+            createLink.href = "course-form.html";
+            createLink.id = "navCreateCourseLink";
+            createLink.textContent = "Create Course";
+            nav.appendChild(createLink);
+        } else if (!showCreatorNav && existingCreateLink) {
+            existingCreateLink.remove();
+        }
     }
 
     let actionsBox = header.querySelector("#lmsHeaderActions");
@@ -138,12 +186,18 @@ function updateHeaderAuthUI() {
         }
     }
 
-    const user = getStoredUser();
     const currentPage = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
 
     if (user && user.id) {
         const label = user.full_name || user.email || `User #${user.id}`;
-        actionsBox.innerHTML = `<a href="#" id="lmsLogoutBtn" class="login-btn">${esc(label)} · Logout</a>`;
+        const role = getUserRole(user);
+        const roleTag =
+            role === "admin"
+                ? " (Admin)"
+                : role === "instructor"
+                    ? " (Instructor)"
+                    : "";
+        actionsBox.innerHTML = `<a href="#" id="lmsLogoutBtn" class="login-btn">${esc(label)}${roleTag} · Logout</a>`;
         document.getElementById("lmsLogoutBtn").addEventListener("click", (e) => {
             e.preventDefault();
             clearUserSession();
@@ -221,7 +275,7 @@ function initAuthPages() {
             submitBtn.disabled = true;
             try {
                 const user = await apiRequest("/auth/login", "POST", { email, password });
-                saveUserSession(user);
+                saveUserSession(user, true);
                 showAuthPageAlert("Signed in successfully! Redirecting...", "success");
                 setTimeout(() => {
                     window.location.href = getSafeNextUrl();
@@ -265,7 +319,7 @@ function initAuthPages() {
                     email,
                     password,
                 });
-                saveUserSession(user);
+                saveUserSession(user, true);
                 showAuthPageAlert("Account created! Redirecting...", "success");
                 setTimeout(() => {
                     window.location.href = getSafeNextUrl();
@@ -279,18 +333,38 @@ function initAuthPages() {
     }
 }
 
+let sessionReadyResolve = null;
+const sessionReadyPromise = new Promise((resolve) => {
+    sessionReadyResolve = resolve;
+});
+
+function waitForVerifiedSession() {
+    return sessionReadyPromise;
+}
+
 async function hydrateStoredSession() {
+    applyRoleVisibility(null, false);
     const uid = getStoredUserId();
-    updateHeaderAuthUI();
-    if (!uid) return;
+    if (!uid) {
+        updateHeaderAuthUI(null);
+        sessionReadyResolve(null);
+        return;
+    }
+
+    updateHeaderAuthUI(null);
 
     try {
+        // Verify authoritative role status from backend DB before unlocking privileged UI
         const freshUser = await apiRequest(`/auth/users/${uid}`);
-        saveUserSession(freshUser);
+        saveUserSession(freshUser, true);
+        sessionReadyResolve(freshUser);
     } catch (err) {
         if (String(err.message).includes("404") || String(err.message).includes("not found")) {
             clearUserSession();
+            sessionReadyResolve(null);
+            return;
         }
+        sessionReadyResolve(getStoredUser());
     }
 }
 
@@ -320,6 +394,12 @@ async function hydrateLandingCourses() {
         // Keep static showcase cards if backend is unreachable
     }
 }
+
+window.getUserRole = getUserRole;
+window.canCreateCourses = canCreateCourses;
+window.isAdminUser = isAdminUser;
+window.canManageCourse = canManageCourse;
+window.waitForVerifiedSession = waitForVerifiedSession;
 
 hydrateStoredSession();
 initAuthPages();

@@ -5,14 +5,28 @@ from sqlmodel import Session, select
 
 try:
     from backend.database import get_db
-    from backend.models import Course, Material, Progress
+    from backend.models import Course, Material, Progress, User, UserRole
+    from backend.routers.auth import get_user_role, require_roles
     from backend.schemas.user_course import MaterialBase, MaterialOut, MaterialUpdate
 except ImportError:
     from database import get_db
-    from models import Course, Material, Progress
+    from models import Course, Material, Progress, User, UserRole
+    from routers.auth import get_user_role, require_roles
     from schemas.user_course import MaterialBase, MaterialOut, MaterialUpdate
 
 router = APIRouter(prefix="/courses", tags=["Materials"])
+
+
+def _assert_can_manage_materials(db: Session, current_user: User, course: Course) -> None:
+    role = get_user_role(db, current_user.id)
+    if role == UserRole.ADMIN:
+        return
+    if role == UserRole.INSTRUCTOR and course.instructor_id == current_user.id:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Instructors can only manage materials for their own courses.",
+    )
 
 
 @router.post(
@@ -29,6 +43,7 @@ router = APIRouter(prefix="/courses", tags=["Materials"])
 def create_material(
     course_id: int,
     payload: MaterialBase,
+    current_user: User = Depends(require_roles(UserRole.INSTRUCTOR, UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
     course = db.get(Course, course_id)
@@ -37,6 +52,8 @@ def create_material(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Course not found",
         )
+
+    _assert_can_manage_materials(db, current_user, course)
 
     new_material = Material(
         course_id=course_id,
@@ -79,8 +96,18 @@ def update_material(
     course_id: int,
     material_id: int,
     payload: MaterialUpdate,
+    current_user: User = Depends(require_roles(UserRole.INSTRUCTOR, UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
+    course = db.get(Course, course_id)
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+
+    _assert_can_manage_materials(db, current_user, course)
+
     material = db.get(Material, material_id)
     if not material or material.course_id != course_id:
         raise HTTPException(
@@ -103,8 +130,18 @@ def update_material(
 def delete_material(
     course_id: int,
     material_id: int,
+    current_user: User = Depends(require_roles(UserRole.INSTRUCTOR, UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
+    course = db.get(Course, course_id)
+    if not course:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found",
+        )
+
+    _assert_can_manage_materials(db, current_user, course)
+
     material = db.get(Material, material_id)
     if not material or material.course_id != course_id:
         raise HTTPException(

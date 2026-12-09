@@ -50,7 +50,7 @@
 
     <div class="course-grid" id="courseList"></div>
 
-    <section class="add-course">
+    <section class="add-course role-creator-only" id="addCourseSection">
         <h2>Create a New Course</h2>
 
         <form id="courseForm">
@@ -80,6 +80,13 @@
         </form>
 
         <p id="message"></p>
+    </section>
+
+    <section class="add-course role-admin-only" id="adminUsersSection">
+        <h2>Manage Users &amp; Roles</h2>
+        <p style="color:#64748b;margin-bottom:15px;">Assign <strong>user</strong>, <strong>instructor</strong>, or <strong>admin</strong> privileges.</p>
+        <div id="adminUsersList" style="overflow-x:auto;"></div>
+        <p id="adminRoleMessage" style="margin-top:12px;"></p>
     </section>
 </section>
 

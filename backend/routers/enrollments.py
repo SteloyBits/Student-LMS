@@ -5,7 +5,8 @@ from sqlmodel import Session, select
 
 try:
     from backend.database import get_db
-    from backend.models import Course, Enrollment, Material, Progress, User
+    from backend.models import Course, Enrollment, Material, Progress, User, UserRole
+    from backend.routers.auth import get_current_user, get_user_role
     from backend.schemas.learning import (
         EnrolledCourseOut,
         EnrollmentCreate,
@@ -13,7 +14,8 @@ try:
     )
 except ImportError:
     from database import get_db
-    from models import Course, Enrollment, Material, Progress, User
+    from models import Course, Enrollment, Material, Progress, User, UserRole
+    from routers.auth import get_current_user, get_user_role
     from schemas.learning import (
         EnrolledCourseOut,
         EnrollmentCreate,
@@ -21,6 +23,17 @@ except ImportError:
     )
 
 router = APIRouter(tags=["Enrollments"])
+
+
+def _assert_self_or_admin(db: Session, current_user: User, target_user_id: int) -> None:
+    if current_user.id == target_user_id:
+        return
+    if get_user_role(db, current_user.id) == UserRole.ADMIN:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You can only manage your own enrollments.",
+    )
 
 
 def _calculate_course_percent(db: Session, user_id: int, course_id: int) -> int:
@@ -101,7 +114,13 @@ def get_course_enrollments(course_id: int, db: Session = Depends(get_db)):
     status_code=status.HTTP_201_CREATED,
     include_in_schema=False,
 )
-def enroll_user(payload: EnrollmentCreate, db: Session = Depends(get_db)):
+def enroll_user(
+    payload: EnrollmentCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _assert_self_or_admin(db, current_user, payload.user_id)
+
     if not db.get(User, payload.user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     if not db.get(Course, payload.course_id):
@@ -132,7 +151,14 @@ def enroll_user(payload: EnrollmentCreate, db: Session = Depends(get_db)):
     status_code=status.HTTP_204_NO_CONTENT,
     include_in_schema=False,
 )
-def unenroll_user(user_id: int, course_id: int, db: Session = Depends(get_db)):
+def unenroll_user(
+    user_id: int,
+    course_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _assert_self_or_admin(db, current_user, user_id)
+
     enrollment = db.exec(
         select(Enrollment).where(
             Enrollment.user_id == user_id,
@@ -153,10 +179,16 @@ def unenroll_user(user_id: int, course_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/enrollments/{enrollment_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_enrollment_by_id(enrollment_id: int, db: Session = Depends(get_db)):
+def delete_enrollment_by_id(
+    enrollment_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     enrollment = db.get(Enrollment, enrollment_id)
     if not enrollment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Enrollment not found")
+
+    _assert_self_or_admin(db, current_user, enrollment.user_id)
 
     for row in db.exec(
         select(Progress).where(

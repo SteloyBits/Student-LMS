@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote_plus, urlencode, urlsplit, urlunsplit
 
 from dotenv import load_dotenv
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.pool import NullPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -129,7 +129,20 @@ def create_tables(target_engine=None) -> None:
     except ImportError:
         import models  # noqa: F401
 
-    SQLModel.metadata.create_all(target_engine or engine)
+    active_engine = target_engine or engine
+    SQLModel.metadata.create_all(active_engine)
+
+    # Idempotent column migration for existing databases (e.g. Supabase users table created prior to RBAC)
+    inspector = inspect(active_engine)
+    if "users" in inspector.get_table_names():
+        existing_cols = {col["name"] for col in inspector.get_columns("users")}
+        if "role" not in existing_cols:
+            with active_engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user'"
+                    )
+                )
 
 
 def test_connection() -> None:

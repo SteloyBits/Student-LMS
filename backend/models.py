@@ -2,8 +2,14 @@ from datetime import datetime
 from enum import Enum as PyEnum
 from typing import Optional
 
-from sqlalchemy import Column, Enum as SAEnum, TIMESTAMP, func
+from sqlalchemy import Column, Enum as SAEnum, String, TIMESTAMP, func
 from sqlmodel import Field, SQLModel
+
+
+class UserRole(str, PyEnum):
+    USER = "user"
+    INSTRUCTOR = "instructor"
+    ADMIN = "admin"
 
 
 class MaterialType(str, PyEnum):
@@ -20,6 +26,10 @@ class User(SQLModel, table=True):
     full_name: str = Field(max_length=150, nullable=False)
     email: str = Field(max_length=250, unique=True, index=True, nullable=False)
     hashed_password: str = Field(max_length=250, nullable=False)
+    role: UserRole = Field(
+        default=UserRole.USER,
+        sa_column=Column(String(20), nullable=False, server_default="user"),
+    )
     created_at: Optional[datetime] = Field(
         default=None,
         sa_column=Column(
