@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "frontend",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index" },
+    { "source": "/auth/:path*", "destination": "/api/index" },
+    { "source": "/courses", "destination": "/api/index" },
+    { "source": "/courses/:path*", "destination": "/api/index" },
+    { "source": "/enrollments", "destination": "/api/index" },
+    { "source": "/enrollments/:path*", "destination": "/api/index" },
+    { "source": "/progress", "destination": "/api/index" },
+    { "source": "/progress/:path*", "destination": "/api/index" },
+    { "source": "/users/:path*", "destination": "/api/index" },
+    { "source": "/health", "destination": "/api/index" },
+    { "source": "/docs", "destination": "/api/index" },
+    { "source": "/docs/:path*", "destination": "/api/index" },
+    { "source": "/redoc", "destination": "/api/index" },
+    { "source": "/openapi.json", "destination": "/api/index" }
+  ]
+}

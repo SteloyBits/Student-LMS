@@ -1,0 +1,9 @@
+lms-venv/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+.env
+.env.local
+.git/
