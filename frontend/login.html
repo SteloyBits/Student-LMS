@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Student LMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">Student<span>LMS</span></div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="course-details.html">Courses</a>
+        </nav>
+        <a href="signup.html" class="login-btn">Sign Up</a>
+    </header>
+
+    <section class="auth-section">
+        <div class="auth-card">
+            <p class="tagline">WELCOME BACK</p>
+            <h1>Sign In 👋</h1>
+            <p class="auth-subtitle">
+                Log in to access your courses, learning materials, and progress.
+            </p>
+
+            <div id="authAlert" class="auth-alert" role="alert"></div>
+
+            <form id="loginPageForm">
+                <div class="auth-field">
+                    <label for="loginEmail">Email Address</label>
+                    <input
+                        type="email"
+                        id="loginEmail"
+                        placeholder="you@example.com"
+                        required
+                        autocomplete="email"
+                    >
+                </div>
+
+                <div class="auth-field">
+                    <label for="loginPassword">Password</label>
+                    <input
+                        type="password"
+                        id="loginPassword"
+                        placeholder="Enter your password"
+                        required
+                        autocomplete="current-password"
+                    >
+                </div>
+
+                <button type="submit" id="loginSubmitBtn" class="primary-btn">
+                    Sign In →
+                </button>
+            </form>
+
+            <p class="auth-switch">
+                Don't have an account?
+                <a href="signup.html" id="switchToSignup">Create an account</a>
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        <p>© 2026 Student LMS. Learn. Grow. Succeed.</p>
+    </footer>
+
+    <script src="js/auth.js"></script>
+</body>
+
+</html>
