@@ -1,138 +1,176 @@
-
 const courseList = document.getElementById("courseList");
 const courseForm = document.getElementById("courseForm");
 const searchCourse = document.getElementById("searchCourse");
+const messageEl = document.getElementById("message");
 
-let courses = JSON.parse(localStorage.getItem("courses")) || [
-    {
-        id: 1,
-        title: "HTML and CSS",
-        description: "Learn to build beautiful websites from scratch.",
-        category: "Frontend Development",
-        progress: 0
-        
-    },
-    {
-        id: 2,
-        title: "JavaScript",
-        description: "Learn programming and make websites interactive.",
-        category: "Programming",
-        progress: 0
-    },
-    {
-        id: 3,
-        title: "Python Programming",
-        description: "Discover programming using Python.",
-        category: "Backend Development",
-        progress: 0
-    }
-];
+let allCourses = [];
+let enrollmentMap = new Map(); // course_id -> percent
 
-function saveCourses() {
-    localStorage.setItem("courses", JSON.stringify(courses));
+function showDashboardMessage(text, isError = false) {
+    if (!messageEl) return;
+    messageEl.textContent = text;
+    messageEl.style.color = isError ? "#dc2626" : "#16a34a";
 }
 
-function displayCourses(courseData = courses) {
+async function loadDashboard(searchQuery = "") {
+    try {
+        const endpoint = searchQuery
+            ? `/courses?search=${encodeURIComponent(searchQuery)}`
+            : "/courses";
+
+        const userId = getStoredUserId();
+        const [coursesData, enrolledData] = await Promise.all([
+            apiRequest(endpoint),
+            userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
+        ]);
+
+        if (!searchQuery) {
+            allCourses = coursesData;
+        }
+
+        enrollmentMap = new Map(
+            (enrolledData || []).map((item) => [item.id, Number(item.percent) || 0])
+        );
+
+        displayCourses(coursesData);
+        updateStats(searchQuery ? allCourses : coursesData, enrolledData || []);
+    } catch (err) {
+        courseList.innerHTML = `<p style="color:#dc2626;">Unable to load courses: ${esc(err.message)}</p>`;
+    }
+}
+
+function displayCourses(courseData) {
     courseList.innerHTML = "";
 
-    courseData.forEach(course => {
-        courseList.innerHTML += `
-            <div class="course-card">
-                <div class="course-icon">📚</div>
-                <h3>${course.title}</h3>
-                <p>${course.description}</p>
-                <p><strong>Category:</strong> ${course.category}</p>
+    if (!courseData || courseData.length === 0) {
+        courseList.innerHTML = `<p style="color:#64748b;grid-column:1 / -1;">No courses found. Create one below to get started!</p>`;
+        return;
+    }
 
-                <div class="progress-bar">
-                    <div class="progress"
-                        style="width: ${course.progress}%">
+    courseList.innerHTML = courseData
+        .map((course) => {
+            const isEnrolled = enrollmentMap.has(course.id);
+            const progress = isEnrolled ? enrollmentMap.get(course.id) : 0;
+
+            const actionButtons = isEnrolled
+                ? `<button type="button" onclick="viewCourse(${course.id})">Continue Learning</button>`
+                : `<button type="button" onclick="enrollAndOpen(${course.id})">Enroll Now</button>
+                   <button type="button" onclick="viewCourse(${course.id})" style="background:#e2e8f0;color:#1e293b;margin-left:8px;">View Course Details</button>`;
+
+            return `
+                <div class="course-card">
+                    <div class="course-icon">📚</div>
+                    <h3>${esc(course.title)}</h3>
+                    <p>${esc(course.description)}</p>
+                    <p><strong>Category:</strong> ${esc(course.category || "General")}</p>
+
+                    <div class="progress-bar">
+                        <div class="progress" style="width: ${progress}%"></div>
                     </div>
+
+                    <p>${progress}% completed${isEnrolled ? " · Enrolled" : ""}</p>
+
+                    <div>${actionButtons}</div>
                 </div>
-
-                <p>${course.progress}% completed</p>
-
-                <button onclick="updateProgress(${course.id})">
-                    Continue Learning
-                </button>
-            </div>
-        `;
-    });
-
-    updateStats();
+            `;
+        })
+        .join("");
 }
 
-function updateStats() {
-    document.getElementById("totalCourses").textContent =
-        courses.length;
+function updateStats(coursesForCount, enrolledCourses) {
+    const totalEl = document.getElementById("totalCourses");
+    const completedEl = document.getElementById("completedCourses");
+    const progressEl = document.getElementById("learningProgress");
 
-    const completed = courses.filter(
-        course => course.progress === 100
+    if (totalEl) {
+        totalEl.textContent = String(coursesForCount.length);
+    }
+
+    const completedCount = enrolledCourses.filter(
+        (course) => Number(course.percent) === 100
     ).length;
 
-    document.getElementById("completedCourses").textContent =
-        completed;
+    if (completedEl) {
+        completedEl.textContent = String(completedCount);
+    }
 
-    const totalProgress = courses.length
+    const avgProgress = enrolledCourses.length
         ? Math.round(
-            courses.reduce((sum, course) =>
-                sum + course.progress, 0
-            ) / courses.length
-        )
+              enrolledCourses.reduce(
+                  (sum, course) => sum + (Number(course.percent) || 0),
+                  0
+              ) / enrolledCourses.length
+          )
         : 0;
 
-    document.getElementById("learningProgress").textContent =
-        totalProgress + "%";
-}
-
-courseForm.addEventListener("submit", function(event) {
-    event.preventDefault();
-
-    const newCourse = {
-        id: Date.now(),
-        title: document.getElementById("courseTitle").value,
-        description: document.getElementById("courseDescription").value,
-        category: document.getElementById("courseCategory").value,
-        progress: 0
-    };
-    
-
-    courses.push(newCourse);
-
-    saveCourses();
-    displayCourses();
-
-    courseForm.reset();
-
-    document.getElementById("message").textContent =
-        "Course added successfully!";
-        <button onclick="viewCourse(${course.id})">
-    View Course Details
-</button>
-});
-
-searchCourse.addEventListener("input", function() {
-    const search = searchCourse.value.toLowerCase();
-
-    const filteredCourses = courses.filter(course =>
-        course.title.toLowerCase().includes(search) ||
-        course.category.toLowerCase().includes(search)
-    );
-
-    displayCourses(filteredCourses);
-});
-
-function updateProgress(id) {
-    const course = courses.find(course => course.id === id);
-
-    if (course) {
-        course.progress = Math.min(course.progress + 25, 100);
-
-        saveCourses();
-        displayCourses();
+    if (progressEl) {
+        progressEl.textContent = `${avgProgress}%`;
     }
 }
 
-displayCourses();
+courseForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    showDashboardMessage("");
+
+    const user = await ensureAuthenticated();
+    if (!user) {
+        showDashboardMessage("Please sign in to create a course.", true);
+        return;
+    }
+
+    const title = document.getElementById("courseTitle").value.trim();
+    const description = document.getElementById("courseDescription").value.trim();
+    const category = document.getElementById("courseCategory").value.trim();
+
+    try {
+        const created = await apiRequest("/courses", "POST", {
+            title,
+            description,
+            category: category || null,
+            instructor_id: user.id,
+        });
+
+        courseForm.reset();
+        showDashboardMessage(`Course "${created.title}" added successfully!`);
+        await loadDashboard(searchCourse.value.trim());
+    } catch (err) {
+        showDashboardMessage(err.message, true);
+    }
+});
+
+let searchDebounce = null;
+searchCourse.addEventListener("input", function () {
+    clearTimeout(searchDebounce);
+    const query = searchCourse.value.trim();
+    searchDebounce = setTimeout(() => {
+        loadDashboard(query);
+    }, 200);
+});
+
+async function enrollAndOpen(courseId) {
+    const user = await ensureAuthenticated();
+    if (!user) return;
+
+    try {
+        await apiRequest("/enrollments", "POST", {
+            user_id: user.id,
+            course_id: courseId,
+        });
+        window.location.href = `course-details.html?id=${courseId}`;
+    } catch (err) {
+        showDashboardMessage(err.message, true);
+    }
+}
+
 function viewCourse(id) {
     window.location.href = `course-details.html?id=${id}`;
 }
+
+window.enrollAndOpen = enrollAndOpen;
+window.viewCourse = viewCourse;
+
+window.addEventListener("lms:auth-changed", () => {
+    loadDashboard(searchCourse.value.trim());
+});
+
+loadDashboard();

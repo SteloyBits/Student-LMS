@@ -7,10 +7,10 @@ from fastapi.staticfiles import StaticFiles
 
 try:
     from backend.database import create_tables
-    from backend.routers import auth, courses, materials
+    from backend.routers import auth, courses, enrollments, materials, progress
 except ImportError:
     from database import create_tables
-    from routers import auth, courses, materials
+    from routers import auth, courses, enrollments, materials, progress
 
 
 @asynccontextmanager
@@ -20,7 +20,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="LMS API",
+    title="Student LMS API",
     description="Learning Management System API",
     version="1.0.0",
     lifespan=lifespan,
@@ -37,6 +37,8 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(courses.router)
 app.include_router(materials.router)
+app.include_router(enrollments.router)
+app.include_router(progress.router)
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 if FRONTEND_DIR.exists():

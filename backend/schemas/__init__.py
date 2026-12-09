@@ -1,4 +1,12 @@
 try:
+    from backend.schemas.learning import (
+        EnrolledCourseOut,
+        EnrollmentCreate,
+        EnrollmentOut,
+        ProgressCreate,
+        ProgressOut,
+        ProgressUpdate,
+    )
     from backend.schemas.user_course import (
         CourseBase,
         CourseCreate,
@@ -13,6 +21,14 @@ try:
         UserOut,
     )
 except ImportError:
+    from schemas.learning import (
+        EnrolledCourseOut,
+        EnrollmentCreate,
+        EnrollmentOut,
+        ProgressCreate,
+        ProgressOut,
+        ProgressUpdate,
+    )
     from schemas.user_course import (
         CourseBase,
         CourseCreate,
@@ -39,4 +55,10 @@ __all__ = [
     "MaterialCreate",
     "MaterialUpdate",
     "MaterialOut",
+    "EnrollmentCreate",
+    "EnrollmentOut",
+    "EnrolledCourseOut",
+    "ProgressCreate",
+    "ProgressUpdate",
+    "ProgressOut",
 ]

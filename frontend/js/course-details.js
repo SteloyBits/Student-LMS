@@ -1,87 +1,350 @@
-
-const courses = JSON.parse(localStorage.getItem("courses")) || [];
-
-const courseId = Number(
-    new URLSearchParams(window.location.search).get("id")
-);
-
-const course = courses.find(item => item.id === courseId);
-
+const courseId = Number(new URLSearchParams(window.location.search).get("id"));
+const courseTitleEl = document.getElementById("courseTitle");
+const courseDescriptionEl = document.getElementById("courseDescription");
+const progressBarEl = document.getElementById("progressBar");
+const progressTextEl = document.getElementById("progressText");
 const materialsList = document.getElementById("materialsList");
 
-if (course) {
-    document.getElementById("courseTitle").textContent =
-        course.title;
+let currentCourse = null;
+let currentMaterials = [];
+let completedMaterialIds = new Set();
+let isEnrolled = false;
 
-    document.getElementById("courseDescription").textContent =
-        course.description;
-
-    renderMaterials();
-} else {
-    document.getElementById("courseTitle").textContent =
-        "Course Not Found";
-
-    materialsList.textContent =
-        "Please return to the dashboard and select a course.";
+function setProgressUI(percent, subtitle = null) {
+    const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+    if (progressBarEl) {
+        progressBarEl.style.width = `${clamped}%`;
+    }
+    if (progressTextEl) {
+        progressTextEl.textContent = subtitle || `${clamped}% Completed`;
+    }
 }
 
-function renderMaterials() {
-    materialsList.innerHTML = "";
+async function loadCourseCatalog() {
+    courseTitleEl.textContent = "All Available Courses";
+    courseDescriptionEl.textContent =
+        "Select any course below to access its learning materials and track your progress.";
 
-    if (!course.materials) {
-        course.materials = [
-            "Introduction to the Course",
-            "Understanding the Basics",
-            "Practical Exercises",
-            "Final Assessment"
-        ];
+    const SectionHeading = materialsList.previousElementSibling;
+    if (SectionHeading && SectionHeading.tagName === "H2") {
+        SectionHeading.textContent = "Courses Catalog";
     }
 
-    course.materials.forEach((material, index) => {
-        const completed = course.completedMaterials?.includes(index);
+    try {
+        const userId = getStoredUserId();
+        const [courses, enrolled] = await Promise.all([
+            apiRequest("/courses"),
+            userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
+        ]);
 
-        materialsList.innerHTML += `
-            <div class="course-card">
-                <h3>${material}</h3>
-                <p>${completed ? "Completed ✅" : "Not Completed"}</p>
+        const enrollMap = new Map(
+            (enrolled || []).map((item) => [item.id, Number(item.percent) || 0])
+        );
 
-                <button onclick="completeMaterial(${index})">
-                    ${completed ? "Completed" : "Mark as Completed"}
-                </button>
+        const avg = enrolled.length
+            ? Math.round(
+                  enrolled.reduce((s, c) => s + (Number(c.percent) || 0), 0) /
+                      enrolled.length
+              )
+            : 0;
+        setProgressUI(
+            avg,
+            enrolled.length
+                ? `${avg}% Overall Progress (${enrolled.length} enrolled)`
+                : "Sign in & enroll in a course to track your progress"
+        );
+
+        if (!courses.length) {
+            materialsList.innerHTML = `<p style="color:#64748b;">No courses available yet. <a href="course-form.html" style="color:#6366f1;font-weight:bold;">Create the first course →</a></p>`;
+            return;
+        }
+
+        materialsList.innerHTML = `
+            <div class="course-grid">
+                ${courses
+                    .map((c) => {
+                        const pct = enrollMap.has(c.id) ? enrollMap.get(c.id) : 0;
+                        const enrolledTag = enrollMap.has(c.id) ? " · Enrolled" : "";
+                        return `
+                            <div class="course-card">
+                                <div class="course-icon">📚</div>
+                                <h3>${esc(c.title)}</h3>
+                                <p>${esc(c.description)}</p>
+                                <p><strong>Category:</strong> ${esc(c.category || "General")}</p>
+                                <div class="progress-bar">
+                                    <div class="progress" style="width:${pct}%"></div>
+                                </div>
+                                <p>${pct}% completed${enrolledTag}</p>
+                                <button type="button" onclick="window.location.href='course-details.html?id=${c.id}'">
+                                    Open Course
+                                </button>
+                            </div>
+                        `;
+                    })
+                    .join("")}
             </div>
         `;
-    });
-
-    updateProgress();
+    } catch (err) {
+        materialsList.innerHTML = `<p style="color:#dc2626;">Failed to load courses: ${esc(err.message)}</p>`;
+    }
 }
 
-function completeMaterial(index) {
-    if (!course.completedMaterials) {
-        course.completedMaterials = [];
+async function loadCourseDetails() {
+    if (!courseId) {
+        await loadCourseCatalog();
+        return;
     }
 
-    if (!course.completedMaterials.includes(index)) {
-        course.completedMaterials.push(index);
+    try {
+        const userId = getStoredUserId();
+        const [course, materials, enrollments, progressRows] = await Promise.all([
+            apiRequest(`/courses/${courseId}`),
+            apiRequest(`/courses/${courseId}/materials`),
+            userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
+            userId
+                ? apiRequest(`/courses/${courseId}/progress?user_id=${userId}`).catch(() => [])
+                : Promise.resolve([]),
+        ]);
+
+        currentCourse = course;
+        currentMaterials = materials || [];
+        isEnrolled = (enrollments || []).some((item) => item.id === courseId);
+        completedMaterialIds = new Set(
+            (progressRows || [])
+                .filter((row) => row.is_completed)
+                .map((row) => row.material_id)
+        );
+
+        renderCourseHeader(userId);
+        renderMaterials(userId);
+        updateCourseProgress();
+    } catch (err) {
+        courseTitleEl.textContent = "Course Not Found";
+        courseDescriptionEl.textContent = "";
+        setProgressUI(0);
+        materialsList.innerHTML = `<p style="color:#64748b;">Please return to the <a href="dashboard.html" style="color:#6366f1;">dashboard</a> and select a valid course.</p>`;
+    }
+}
+
+function renderCourseHeader(userId) {
+    courseTitleEl.textContent = currentCourse.title;
+
+    const isOwner = Boolean(userId && currentCourse.instructor_id === userId);
+    const categoryBadge = currentCourse.category
+        ? `<span style="display:inline-block;background:#e0e7ff;color:#4338ca;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:bold;margin-right:10px;">${esc(currentCourse.category)}</span>`
+        : "";
+
+    let controlsHtml = "";
+    if (isOwner) {
+        controlsHtml = `
+            <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;">
+                <a href="course-form.html?id=${currentCourse.id}" class="primary-btn" style="display:inline-block;font-size:14px;padding:9px 16px;">Edit Course</a>
+                <button type="button" onclick="handleDeleteCourse()" style="background:#fee2e2;color:#b91c1c;border:none;padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:bold;">Delete Course</button>
+            </div>
+        `;
+    } else if (isEnrolled) {
+        controlsHtml = `
+            <div style="margin-top:16px;">
+                <span style="color:#16a34a;font-weight:bold;margin-right:12px;">✓ Enrolled</span>
+                <button type="button" onclick="handleUnenroll()" style="background:#fee2e2;color:#b91c1c;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:bold;">Unenroll</button>
+            </div>
+        `;
+    } else {
+        controlsHtml = `
+            <div style="margin-top:16px;">
+                <button type="button" onclick="handleEnroll()" class="primary-btn" style="border:none;cursor:pointer;font-size:14px;">Enroll in Course</button>
+            </div>
+        `;
     }
 
-    localStorage.setItem("courses", JSON.stringify(courses));
-
-    renderMaterials();
+    courseDescriptionEl.innerHTML = `
+        <div style="margin-bottom:8px;">${categoryBadge}</div>
+        <div>${esc(currentCourse.description)}</div>
+        ${controlsHtml}
+    `;
 }
 
-function updateProgress() {
-    const total = course.materials.length;
-    const completed = course.completedMaterials?.length || 0;
+function renderMaterials(userId) {
+    const isOwner = Boolean(userId && currentCourse.instructor_id === userId);
+    let html = "";
 
-    const progress = Math.round((completed / total) * 100);
+    if (!currentMaterials.length) {
+        html += `<p style="color:#64748b;margin-bottom:20px;">No learning materials have been added to this course yet.</p>`;
+    } else {
+        html += `<div class="course-grid" style="margin-bottom:25px;">`;
+        currentMaterials.forEach((material) => {
+            const completed = completedMaterialIds.has(material.id);
+            const hasExternalLink =
+                material.resource_url &&
+                (material.resource_url.startsWith("http://") ||
+                    material.resource_url.startsWith("https://"));
 
-    document.getElementById("progressBar").style.width =
-        progress + "%";
+            const linkHtml = hasExternalLink
+                ? `<p><a href="${esc(material.resource_url)}" target="_blank" rel="noopener noreferrer">Open ${esc(material.material_type)} ↗</a></p>`
+                : `<p><strong>Type:</strong> ${esc(material.material_type)}</p>`;
 
-    document.getElementById("progressText").textContent =
-        progress + "% Completed";
+            const deleteBtnHtml = isOwner
+                ? `<button type="button" onclick="handleDeleteMaterial(${material.id})" style="background:#fee2e2;color:#b91c1c;margin-left:8px;">Remove</button>`
+                : "";
 
-    course.progress = progress;
+            html += `
+                <div class="course-card">
+                    <h3>${esc(material.title)}</h3>
+                    ${linkHtml}
+                    <p>${completed ? "Completed ✅" : "Not Completed"}</p>
+                    <div>
+                        <button type="button" onclick="toggleMaterial(${material.id}, ${!completed})">
+                            ${completed ? "Completed (Undo)" : "Mark as Completed"}
+                        </button>
+                        ${deleteBtnHtml}
+                    </div>
+                </div>
+            `;
+        });
+        html += `</div>`;
+    }
 
-    localStorage.setItem("courses", JSON.stringify(courses));
+    if (isOwner) {
+        html += `
+            <div style="border-top:1px solid #e2e8f0;padding-top:24px;margin-top:10px;">
+                <h3 style="margin-bottom:14px;">Add Learning Material</h3>
+                <form id="addMaterialForm">
+                    <input type="text" id="newMatTitle" placeholder="Material Title" required maxlength="150">
+                    <select id="newMatType" required style="padding:14px;border:1px solid #ddd;border-radius:8px;font-family:Arial,sans-serif;">
+                        <option value="Document">Document</option>
+                        <option value="Video">Video</option>
+                        <option value="Quiz">Quiz</option>
+                        <option value="Assignment">Assignment</option>
+                    </select>
+                    <input type="url" id="newMatUrl" placeholder="Resource URL (https://...)" required maxlength="500">
+                    <button type="submit" class="primary-btn">Add Material</button>
+                </form>
+                <p id="materialFeedback" style="margin-top:12px;"></p>
+            </div>
+        `;
+    }
+
+    materialsList.innerHTML = html;
+
+    const addMaterialForm = document.getElementById("addMaterialForm");
+    if (addMaterialForm) {
+        addMaterialForm.addEventListener("submit", handleAddMaterial);
+    }
 }
+
+function updateCourseProgress() {
+    const total = currentMaterials.length;
+    if (total === 0) {
+        setProgressUI(0, "0% Completed (0 materials)");
+        return;
+    }
+
+    const completedCount = currentMaterials.filter((m) =>
+        completedMaterialIds.has(m.id)
+    ).length;
+    const percent = Math.round((completedCount / total) * 100);
+    setProgressUI(percent, `${percent}% Completed (${completedCount}/${total} materials)`);
+}
+
+async function handleEnroll() {
+    const user = await ensureAuthenticated();
+    if (!user) return;
+
+    try {
+        await apiRequest("/enrollments", "POST", {
+            user_id: user.id,
+            course_id: courseId,
+        });
+        await loadCourseDetails();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function handleUnenroll() {
+    const user = await ensureAuthenticated();
+    if (!user) return;
+
+    try {
+        await apiRequest(`/users/${user.id}/enrollments/${courseId}`, "DELETE");
+        await loadCourseDetails();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function toggleMaterial(materialId, markCompleted) {
+    const user = await ensureAuthenticated();
+    if (!user) return;
+
+    try {
+        if (!isEnrolled && currentCourse.instructor_id !== user.id) {
+            await apiRequest("/enrollments", "POST", {
+                user_id: user.id,
+                course_id: courseId,
+            });
+        }
+
+        await apiRequest(
+            `/courses/${courseId}/materials/${materialId}/progress`,
+            "PUT",
+            {
+                user_id: user.id,
+                is_completed: markCompleted,
+            }
+        );
+
+        await loadCourseDetails();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function handleAddMaterial(event) {
+    event.preventDefault();
+    const feedback = document.getElementById("materialFeedback");
+    try {
+        await apiRequest(`/courses/${courseId}/materials`, "POST", {
+            title: document.getElementById("newMatTitle").value.trim(),
+            material_type: document.getElementById("newMatType").value,
+            resource_url: document.getElementById("newMatUrl").value.trim(),
+        });
+        await loadCourseDetails();
+    } catch (err) {
+        if (feedback) {
+            feedback.textContent = err.message;
+            feedback.style.color = "#dc2626";
+        }
+    }
+}
+
+async function handleDeleteMaterial(materialId) {
+    try {
+        await apiRequest(`/courses/${courseId}/materials/${materialId}`, "DELETE");
+        await loadCourseDetails();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function handleDeleteCourse() {
+    if (!confirm("Delete this course and all of its materials?")) return;
+    try {
+        await apiRequest(`/courses/${courseId}`, "DELETE");
+        window.location.href = "dashboard.html";
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+window.handleEnroll = handleEnroll;
+window.handleUnenroll = handleUnenroll;
+window.toggleMaterial = toggleMaterial;
+window.handleDeleteMaterial = handleDeleteMaterial;
+window.handleDeleteCourse = handleDeleteCourse;
+
+window.addEventListener("lms:auth-changed", () => {
+    loadCourseDetails();
+});
+
+loadCourseDetails();

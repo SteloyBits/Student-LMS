@@ -61,7 +61,7 @@ class MaterialBase(BaseModel):
         ...,
         min_length=1,
         max_length=500,
-        validation_alias=AliasChoices("resource_url", "material_url"),
+        validation_alias=AliasChoices("resource_url", "material_url", "url"),
     )
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
@@ -84,7 +84,7 @@ class MaterialUpdate(BaseModel):
         default=None,
         min_length=1,
         max_length=500,
-        validation_alias=AliasChoices("resource_url", "material_url"),
+        validation_alias=AliasChoices("resource_url", "material_url", "url"),
     )
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

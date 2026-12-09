@@ -1,14 +1,15 @@
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlmodel import Session, select
-from typing import List
 
 try:
     from backend.database import get_db
-    from backend.models import Course, Material
+    from backend.models import Course, Material, Progress
     from backend.schemas.user_course import MaterialBase, MaterialOut, MaterialUpdate
 except ImportError:
     from database import get_db
-    from models import Course, Material
+    from models import Course, Material, Progress
     from schemas.user_course import MaterialBase, MaterialOut, MaterialUpdate
 
 router = APIRouter(prefix="/courses", tags=["Materials"])
@@ -62,6 +63,17 @@ def get_course_materials(course_id: int, db: Session = Depends(get_db)):
     return db.exec(statement).all()
 
 
+@router.get("/{course_id}/materials/{material_id}", response_model=MaterialOut)
+def get_material(course_id: int, material_id: int, db: Session = Depends(get_db)):
+    material = db.get(Material, material_id)
+    if not material or material.course_id != course_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Material not found",
+        )
+    return material
+
+
 @router.put("/{course_id}/materials/{material_id}", response_model=MaterialOut)
 def update_material(
     course_id: int,
@@ -99,6 +111,9 @@ def delete_material(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Material not found",
         )
+
+    for row in db.exec(select(Progress).where(Progress.material_id == material_id)).all():
+        db.delete(row)
 
     db.delete(material)
     db.commit()

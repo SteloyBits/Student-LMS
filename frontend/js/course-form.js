@@ -1,33 +1,154 @@
-
 const form = document.getElementById("createCourseForm");
 const message = document.getElementById("message");
+const editCourseId = Number(new URLSearchParams(window.location.search).get("id")) || null;
 
-form.addEventListener("submit", function(event) {
+const VALID_TYPES = ["Document", "Video", "Quiz", "Assignment"];
+
+function showFormMessage(text, isError = false) {
+    if (!message) return;
+    message.textContent = text;
+    message.style.color = isError ? "#dc2626" : "#16a34a";
+}
+
+// Parses a line from the Learning Materials textarea:
+// Supports "Title | Video | https://...", "Title - https://...", raw URL, or plain Title.
+function parseMaterialLine(rawLine, index) {
+    const line = rawLine.trim();
+    let title = line;
+    let material_type = "Document";
+    let resource_url = `#lesson-${index + 1}`;
+
+    if (line.includes("|")) {
+        const parts = line.split("|").map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 3) {
+            title = parts[0];
+            const matchedType = VALID_TYPES.find(
+                (t) => t.toLowerCase() === parts[1].toLowerCase()
+            );
+            material_type = matchedType || "Document";
+            resource_url = parts.slice(2).join("|");
+            return { title, material_type, resource_url };
+        }
+        if (parts.length === 2) {
+            title = parts[0];
+            resource_url = parts[1];
+            return { title, material_type, resource_url };
+        }
+    }
+
+    const urlMatch = line.match(/(https?:\/\/\S+)/i);
+    if (urlMatch) {
+        resource_url = urlMatch[1];
+        const withoutUrl = line
+            .replace(urlMatch[0], "")
+            .replace(/[-–—:|]+\s*$/, "")
+            .trim();
+        title = withoutUrl || `Resource ${index + 1}`;
+        if (/youtube\.com|youtu\.be|\.mp4|vimeo\.com/i.test(resource_url)) {
+            material_type = "Video";
+        }
+    } else if (/quiz/i.test(title)) {
+        material_type = "Quiz";
+    } else if (/assignment|exercise|project/i.test(title)) {
+        material_type = "Assignment";
+    }
+
+    return { title, material_type, resource_url };
+}
+
+async function prefillEditCourse() {
+    if (!editCourseId) return;
+
+    const heading = document.querySelector(".welcome h1");
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const materialsInput = document.getElementById("materials");
+
+    if (heading) heading.textContent = "Edit Course 📚";
+    if (submitBtn) submitBtn.textContent = "Save Changes";
+    if (materialsInput) {
+        materialsInput.required = false;
+        materialsInput.placeholder =
+            "Optional: enter additional learning materials to append, one per line";
+    }
+
+    try {
+        const course = await apiRequest(`/courses/${editCourseId}`);
+        document.getElementById("title").value = course.title || "";
+        document.getElementById("description").value = course.description || "";
+        document.getElementById("category").value = course.category || "";
+    } catch (err) {
+        showFormMessage(`Unable to load course: ${err.message}`, true);
+    }
+}
+
+form.addEventListener("submit", async function (event) {
     event.preventDefault();
+    showFormMessage("");
 
-    const courses = JSON.parse(localStorage.getItem("courses")) || [];
+    const user = await ensureAuthenticated();
+    if (!user) {
+        showFormMessage("Please sign in to save your course.", true);
+        return;
+    }
 
-    const newCourse = {
-        id: Date.now(),
-        title: document.getElementById("title").value,
-        description: document.getElementById("description").value,
-        category: document.getElementById("category").value,
-        materials: document.getElementById("materials").value
-            .split("\n")
-            .filter(item => item.trim() !== ""),
-        completedMaterials: [],
-        progress: 0
-    };
+    const title = document.getElementById("title").value.trim();
+    const description = document.getElementById("description").value.trim();
+    const category = document.getElementById("category").value.trim();
+    const materialLines = document
+        .getElementById("materials")
+        .value.split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean);
 
-    courses.push(newCourse);
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
 
-    localStorage.setItem("courses", JSON.stringify(courses));
+    try {
+        let targetCourseId = editCourseId;
 
-    message.textContent = "Course created successfully!";
+        if (editCourseId) {
+            await apiRequest(`/courses/${editCourseId}`, "PUT", {
+                title,
+                description,
+                category: category || null,
+            });
+        } else {
+            const createdCourse = await apiRequest("/courses", "POST", {
+                title,
+                description,
+                category: category || null,
+                instructor_id: user.id,
+            });
+            targetCourseId = createdCourse.id;
+        }
 
-    form.reset();
+        for (let i = 0; i < materialLines.length; i++) {
+            const matPayload = parseMaterialLine(materialLines[i], i);
+            await apiRequest(
+                `/courses/${targetCourseId}/materials`,
+                "POST",
+                matPayload
+            );
+        }
 
-    setTimeout(() => {
-        window.location.href = "dashboard.html";
-    }, 1500);
+        showFormMessage(
+            editCourseId
+                ? "Course updated successfully!"
+                : "Course created successfully!"
+        );
+
+        if (!editCourseId) {
+            form.reset();
+        }
+
+        setTimeout(() => {
+            window.location.href = `course-details.html?id=${targetCourseId}`;
+        }, 900);
+    } catch (err) {
+        showFormMessage(err.message, true);
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
 });
+
+prefillEditCourse();
