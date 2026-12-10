@@ -35,15 +35,68 @@ function setProgressUI(percent, subtitle = null) {
     }
 }
 
-async function loadCourseCatalog() {
-    courseTitleEl.textContent = "All Available Courses";
-    courseDescriptionEl.textContent =
-        "Select any course below to access its learning materials and track your progress.";
+function renderCatalogCard(c, userId, enrollMap) {
+    const isCourseEnrolled = enrollMap.has(c.id);
+    const pct = isCourseEnrolled ? enrollMap.get(c.id) : 0;
 
-    const sectionHeading = materialsList.previousElementSibling;
-    if (sectionHeading && sectionHeading.tagName === "H2") {
-        sectionHeading.textContent = "Courses Catalog";
+    const progressBlock =
+        userId && isCourseEnrolled
+            ? `
+                <div class="progress-bar">
+                    <div class="progress" style="width:${pct}%"></div>
+                </div>
+                <p>${pct}% completed · Enrolled</p>
+              `
+            : "";
+
+    const actionHtml = !userId
+        ? `<button type="button" onclick="window.location.href='course-details.html?id=${c.id}'">Open Course</button>`
+        : isCourseEnrolled
+            ? `<button type="button" onclick="window.location.href='course-details.html?id=${c.id}'">Continue Learning</button>`
+            : `<button type="button" onclick="enrollFromCatalog(${c.id})">Enroll Now</button>
+               <button type="button" onclick="window.location.href='course-details.html?id=${c.id}'" style="background:#e2e8f0;color:#1e293b;margin-left:8px;">View Details</button>`;
+
+    return `
+        <div class="course-card">
+            <div class="course-icon">📚</div>
+            <h3>${esc(c.title)}</h3>
+            <p>${esc(c.description)}</p>
+            <p><strong>Category:</strong> ${esc(c.category || "General")}</p>
+            ${progressBlock}
+            <div>${actionHtml}</div>
+        </div>
+    `;
+}
+
+function removeOtherCoursesSection() {
+    const existingOther = document.getElementById("otherCoursesSection");
+    if (existingOther) {
+        existingOther.remove();
     }
+}
+
+async function enrollFromCatalog(targetCourseId) {
+    const user = await ensureAuthenticated();
+    if (!user) return;
+
+    try {
+        await apiRequest("/enrollments", "POST", {
+            user_id: user.id,
+            course_id: targetCourseId,
+        });
+        window.location.href = `course-details.html?id=${targetCourseId}`;
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function loadCourseCatalog() {
+    courseTitleEl.textContent = "Courses";
+    courseDescriptionEl.textContent =
+        "Continue your enrolled courses or explore new subjects below.";
+
+    const topSection = materialsList.closest("section.add-course");
+    const sectionHeading = materialsList.previousElementSibling;
 
     try {
         const verifiedUser = await waitForVerifiedSession();
@@ -68,10 +121,14 @@ async function loadCourseCatalog() {
             avg,
             enrolled.length
                 ? `${avg}% Overall Progress (${enrolled.length} enrolled)`
-                : "Sign in & enroll in a course to track your progress"
+                : "Enroll in a course below to start tracking your progress"
         );
 
         if (!courses.length) {
+            removeOtherCoursesSection();
+            if (sectionHeading && sectionHeading.tagName === "H2") {
+                sectionHeading.textContent = "Courses Catalog";
+            }
             const createPrompt = canCreateCourses(verifiedUser)
                 ? ` <a href="course-form.html" style="color:#6366f1;font-weight:bold;">Create the first course →</a>`
                 : "";
@@ -79,37 +136,59 @@ async function loadCourseCatalog() {
             return;
         }
 
-        materialsList.innerHTML = `
-            <div class="course-grid">
-                ${courses
-                    .map((c) => {
-                        const pct = enrollMap.has(c.id) ? enrollMap.get(c.id) : 0;
-                        const enrolledTag = enrollMap.has(c.id) ? " · Enrolled" : "";
-                        const progressBlock = userId
-                            ? `
-                                <div class="progress-bar">
-                                    <div class="progress" style="width:${pct}%"></div>
-                                </div>
-                                <p>${pct}% completed${enrolledTag}</p>
-                              `
-                            : "";
-                        return `
-                            <div class="course-card">
-                                <div class="course-icon">📚</div>
-                                <h3>${esc(c.title)}</h3>
-                                <p>${esc(c.description)}</p>
-                                <p><strong>Category:</strong> ${esc(c.category || "General")}</p>
-                                ${progressBlock}
-                                <button type="button" onclick="window.location.href='course-details.html?id=${c.id}'">
-                                    Open Course
-                                </button>
-                            </div>
-                        `;
-                    })
-                    .join("")}
-            </div>
-        `;
+        // Visitor view: single catalog section with all courses
+        if (!userId) {
+            removeOtherCoursesSection();
+            courseTitleEl.textContent = "All Available Courses";
+            courseDescriptionEl.textContent =
+                "Browse our courses below. Sign in to enroll and track your progress.";
+            if (sectionHeading && sectionHeading.tagName === "H2") {
+                sectionHeading.textContent = "Courses Catalog";
+            }
+            materialsList.innerHTML = `
+                <div class="course-grid">
+                    ${courses.map((c) => renderCatalogCard(c, null, enrollMap)).join("")}
+                </div>
+            `;
+            return;
+        }
+
+        // Logged-in view: Top section = Enrolled Courses ONLY; Bottom section = Other Courses
+        const enrolledCourses = courses.filter((c) => enrollMap.has(c.id));
+        const otherCourses = courses.filter((c) => !enrollMap.has(c.id));
+
+        if (sectionHeading && sectionHeading.tagName === "H2") {
+            sectionHeading.textContent = "My Enrolled Courses";
+        }
+
+        materialsList.innerHTML = enrolledCourses.length
+            ? `<div class="course-grid">
+                   ${enrolledCourses.map((c) => renderCatalogCard(c, userId, enrollMap)).join("")}
+               </div>`
+            : `<p style="color:#64748b;">You are not enrolled in any courses yet. Choose from the courses below to get started!</p>`;
+
+        let otherSection = document.getElementById("otherCoursesSection");
+        if (!otherSection && topSection && topSection.parentNode) {
+            otherSection = document.createElement("section");
+            otherSection.id = "otherCoursesSection";
+            otherSection.className = "add-course";
+            topSection.insertAdjacentElement("afterend", otherSection);
+        }
+
+        if (otherSection) {
+            otherSection.innerHTML = `
+                <h2>Other Available Courses</h2>
+                ${
+                    otherCourses.length
+                        ? `<div class="course-grid">
+                               ${otherCourses.map((c) => renderCatalogCard(c, userId, enrollMap)).join("")}
+                           </div>`
+                        : `<p style="color:#64748b;">You are enrolled in every available course!</p>`
+                }
+            `;
+        }
     } catch (err) {
+        removeOtherCoursesSection();
         materialsList.innerHTML = `<p style="color:#dc2626;">Failed to load courses: ${esc(err.message)}</p>`;
     }
 }
@@ -119,6 +198,8 @@ async function loadCourseDetails() {
         await loadCourseCatalog();
         return;
     }
+
+    removeOtherCoursesSection();
 
     try {
         const verifiedUser = await waitForVerifiedSession();
@@ -364,6 +445,7 @@ async function handleDeleteCourse() {
     }
 }
 
+window.enrollFromCatalog = enrollFromCatalog;
 window.handleEnroll = handleEnroll;
 window.handleUnenroll = handleUnenroll;
 window.toggleMaterial = toggleMaterial;
