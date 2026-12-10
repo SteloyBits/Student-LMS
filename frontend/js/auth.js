@@ -403,6 +403,7 @@ async function hydrateLandingCourses() {
                     <div class="course-icon">${icons[idx % icons.length]}</div>
                     <h3>${esc(course.title)}</h3>
                     <p>${esc(course.description)}</p>
+                    <p style="font-size:14px;margin-bottom:15px;"><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
                     <a href="course-details.html?id=${course.id}">View Course →</a>
                 </div>
             `

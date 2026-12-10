@@ -80,13 +80,29 @@ def get_user_enrollments(user_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
     enrollments = db.exec(select(Enrollment).where(Enrollment.user_id == user_id)).all()
-    results: list[EnrolledCourseOut] = []
-
+    courses_by_id: dict[int, Course] = {}
     for enrollment in enrollments:
         course = db.get(Course, enrollment.course_id)
+        if course and course.id is not None:
+            courses_by_id[course.id] = course
+
+    instructor_ids = {
+        c.instructor_id for c in courses_by_id.values() if c.instructor_id is not None
+    }
+    instructors = (
+        db.exec(select(User).where(User.id.in_(instructor_ids))).all()
+        if instructor_ids
+        else []
+    )
+    instructor_map = {u.id: u.full_name for u in instructors if u.id is not None}
+
+    results: list[EnrolledCourseOut] = []
+    for enrollment in enrollments:
+        course = courses_by_id.get(enrollment.course_id)
         if not course:
             continue
         course_data = EnrolledCourseOut.model_validate(course)
+        course_data.instructor_name = instructor_map.get(course.instructor_id)
         course_data.percent = _calculate_course_percent(db, user_id, course.id)
         course_data.enrolled_at = enrollment.enrolled_at
         results.append(course_data)

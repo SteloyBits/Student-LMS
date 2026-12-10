@@ -57,8 +57,13 @@ class CourseUpdate(BaseModel):
     instructor_id: Optional[int] = None
 
 
+class CourseAssignInstructor(BaseModel):
+    instructor_id: int
+
+
 class CourseOut(CourseBase):
     id: int
+    instructor_name: Optional[str] = None
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)

@@ -8,6 +8,7 @@ try:
         ProgressUpdate,
     )
     from backend.schemas.user_course import (
+        CourseAssignInstructor,
         CourseBase,
         CourseCreate,
         CourseOut,
@@ -32,6 +33,7 @@ except ImportError:
         ProgressUpdate,
     )
     from schemas.user_course import (
+        CourseAssignInstructor,
         CourseBase,
         CourseCreate,
         CourseOut,
@@ -56,6 +58,7 @@ __all__ = [
     "CourseBase",
     "CourseCreate",
     "CourseUpdate",
+    "CourseAssignInstructor",
     "CourseOut",
     "MaterialBase",
     "MaterialCreate",

@@ -102,6 +102,7 @@ function displayCourses(courseData) {
                     <h3>${esc(course.title)}</h3>
                     <p>${esc(course.description)}</p>
                     <p><strong>Category:</strong> ${esc(course.category || "General")}</p>
+                    <p><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
                     ${progressHtml}
                     <div>${actionButtons}</div>
                 </div>
@@ -148,7 +149,10 @@ async function loadAdminUsers() {
     }
 
     try {
-        const users = await apiRequest("/auth/users");
+        const [users, courses] = await Promise.all([
+            apiRequest("/auth/users"),
+            apiRequest("/courses"),
+        ]);
         const currentUid = getStoredUserId();
 
         adminUsersList.innerHTML = `
@@ -159,6 +163,7 @@ async function loadAdminUsers() {
                         <th>Email</th>
                         <th>Current Role</th>
                         <th>Change Role</th>
+                        <th>Assign Courses (Instructors)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -166,6 +171,50 @@ async function loadAdminUsers() {
                         .map((u) => {
                             const role = String(u.role || "user").toLowerCase();
                             const isSelf = u.id === currentUid;
+                            const assignedCourses = (courses || []).filter(
+                                (c) => Number(c.instructor_id) === Number(u.id)
+                            );
+                            const availableToAssign = (courses || []).filter(
+                                (c) => Number(c.instructor_id) !== Number(u.id)
+                            );
+
+                            let assignColHtml = "";
+                            if (role === "instructor") {
+                                const chipsHtml = assignedCourses.length
+                                    ? `<div class="assigned-course-chips">
+                                           ${assignedCourses
+                                               .map(
+                                                   (c) =>
+                                                       `<a href="course-details.html?id=${c.id}" class="assigned-course-chip" title="Open course">${esc(c.title)}</a>`
+                                               )
+                                               .join("")}
+                                       </div>`
+                                    : `<div style="color:#64748b;font-size:12px;margin-bottom:6px;">No courses assigned yet</div>`;
+
+                                const selectorHtml = availableToAssign.length
+                                    ? `<div class="assign-course-controls">
+                                           <select id="assignCourseSelect-${u.id}" class="role-select">
+                                               <option value="">Select a course...</option>
+                                               ${availableToAssign
+                                                   .map(
+                                                       (c) =>
+                                                           `<option value="${c.id}">${esc(c.title)}${c.instructor_name ? ` (currently: ${esc(c.instructor_name)})` : ""}</option>`
+                                                   )
+                                                   .join("")}
+                                           </select>
+                                           <button type="button" class="primary-btn" style="padding:8px 12px;font-size:13px;" onclick="assignCourseToInstructor(${u.id})">
+                                               Assign
+                                           </button>
+                                       </div>`
+                                    : `<div style="color:#16a34a;font-size:12px;font-weight:bold;">Assigned to all courses</div>`;
+
+                                assignColHtml = `${chipsHtml}${selectorHtml}`;
+                            } else if (role === "admin") {
+                                assignColHtml = `<span style="color:#64748b;font-size:12px;">Admin manages all courses</span>`;
+                            } else {
+                                assignColHtml = `<span style="color:#94a3b8;font-size:12px;">Promote to <strong>instructor</strong> to assign courses</span>`;
+                            }
+
                             return `
                                 <tr>
                                     <td>${esc(u.full_name)}${isSelf ? " <em>(You)</em>" : ""}</td>
@@ -181,6 +230,7 @@ async function loadAdminUsers() {
                                             Save
                                         </button>
                                     </td>
+                                    <td>${assignColHtml}</td>
                                 </tr>
                             `;
                         })
@@ -190,6 +240,33 @@ async function loadAdminUsers() {
         `;
     } catch (err) {
         adminUsersList.innerHTML = `<p style="color:#dc2626;">Unable to load users: ${esc(err.message)}</p>`;
+    }
+}
+
+async function assignCourseToInstructor(instructorId) {
+    showAdminMessage("");
+    const selectEl = document.getElementById(`assignCourseSelect-${instructorId}`);
+    if (!selectEl || !selectEl.value) {
+        showAdminMessage("Please select a course to assign.", true);
+        return;
+    }
+
+    const selectedCourseId = Number(selectEl.value);
+    try {
+        const updatedCourse = await apiRequest(
+            `/courses/${selectedCourseId}/assign`,
+            "PATCH",
+            { instructor_id: instructorId }
+        );
+        showAdminMessage(
+            `Assigned "${updatedCourse.title}" to ${updatedCourse.instructor_name || "instructor"}.`
+        );
+        await Promise.all([
+            loadDashboard(searchCourse.value.trim()),
+            loadAdminUsers(),
+        ]);
+    } catch (err) {
+        showAdminMessage(err.message, true);
     }
 }
 
@@ -275,6 +352,7 @@ function viewCourse(id) {
 window.enrollAndOpen = enrollAndOpen;
 window.viewCourse = viewCourse;
 window.changeUserRole = changeUserRole;
+window.assignCourseToInstructor = assignCourseToInstructor;
 
 window.addEventListener("lms:auth-changed", () => {
     loadDashboard(searchCourse.value.trim());

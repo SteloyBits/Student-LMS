@@ -115,7 +115,7 @@ nav a {
 }
 
 .progress {
-    width: 75%;
+    width: 98%;
     height: 100%;
     background: #6366f1;
     border-radius: 10px;
@@ -603,6 +603,40 @@ body.is-admin .role-admin-only {
     border-radius: 6px;
     font-family: Arial, sans-serif;
     margin-right: 8px;
+}
+
+.assigned-course-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.assigned-course-chip {
+    display: inline-block;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-decoration: none;
+}
+
+.assigned-course-chip:hover {
+    background: #e0e7ff;
+}
+
+.assign-course-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.assign-course-controls .role-select {
+    max-width: 240px;
+    margin-right: 0;
 }
 
 /* =========================================================

@@ -62,6 +62,7 @@ function renderCatalogCard(c, userId, enrollMap) {
             <h3>${esc(c.title)}</h3>
             <p>${esc(c.description)}</p>
             <p><strong>Category:</strong> ${esc(c.category || "General")}</p>
+            <p><strong>Instructor:</strong> ${esc(c.instructor_name || "Unassigned")}</p>
             ${progressBlock}
             <div>${actionHtml}</div>
         </div>
@@ -241,6 +242,7 @@ function renderCourseHeader(verifiedUser) {
     const categoryBadge = currentCourse.category
         ? `<span style="display:inline-block;background:#e0e7ff;color:#4338ca;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:bold;margin-right:10px;">${esc(currentCourse.category)}</span>`
         : "";
+    const instructorBadge = `<span style="display:inline-block;background:#f1f5f9;color:#334155;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:bold;">Instructor: ${esc(currentCourse.instructor_name || "Unassigned")}</span>`;
 
     let controlsHtml = "";
     if (canManage) {
@@ -266,7 +268,7 @@ function renderCourseHeader(verifiedUser) {
     }
 
     courseDescriptionEl.innerHTML = `
-        <div style="margin-bottom:8px;">${categoryBadge}</div>
+        <div style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">${categoryBadge}${instructorBadge}</div>
         <div>${esc(currentCourse.description)}</div>
         ${controlsHtml}
     `;

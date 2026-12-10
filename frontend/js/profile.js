@@ -112,7 +112,7 @@ function renderEnrolledCourses(enrolledCourses) {
                     <div class="enrolled-course-top">
                         <div>
                             <h3>${esc(course.title)}</h3>
-                            <span class="enrolled-course-cat">${esc(course.category || "General")}</span>
+                            <span class="enrolled-course-cat">${esc(course.category || "General")} · Instructor: ${esc(course.instructor_name || "Unassigned")}</span>
                         </div>
                         <a href="course-details.html?id=${course.id}" class="enrolled-course-link">
                             ${pct === 100 ? "Review →" : "Continue →"}
