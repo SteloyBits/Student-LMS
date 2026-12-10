@@ -13,6 +13,7 @@ try:
         UserLogin,
         UserOut,
         UserRoleUpdate,
+        UserUpdate,
     )
 except ImportError:
     from database import get_db
@@ -22,6 +23,7 @@ except ImportError:
         UserLogin,
         UserOut,
         UserRoleUpdate,
+        UserUpdate,
     )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -165,6 +167,54 @@ def get_user(user_id: int, db: Session = Depends(get_db)):
             detail="User not found",
         )
     return user
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+@router.put("/users/{user_id}", response_model=UserOut, include_in_schema=False)
+def update_user_profile(
+    user_id: int,
+    payload: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.id != user_id and get_user_role(db, current_user.id) != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only edit your own profile.",
+        )
+
+    target_user = db.get(User, user_id)
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    if payload.full_name is not None:
+        cleaned_name = payload.full_name.strip()
+        if len(cleaned_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Full name must be at least 2 characters.",
+            )
+        target_user.full_name = cleaned_name
+
+    if payload.email is not None:
+        normalized_email = payload.email.strip().lower()
+        existing = db.exec(
+            select(User).where(User.email == normalized_email, User.id != user_id)
+        ).first()
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email is already registered to another account.",
+            )
+        target_user.email = normalized_email
+
+    db.add(target_user)
+    db.commit()
+    db.refresh(target_user)
+    return target_user
 
 
 @router.get("/users/{user_id}/role")

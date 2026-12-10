@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | Student LMS</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="profile-page has-bg-image">
+
+    <header>
+        <div class="logo">Student<span>LMS</span></div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="course-details.html">Courses</a>
+        </nav>
+        <a href="login.html" class="login-btn">Login</a>
+    </header>
+
+    <main class="profile-split">
+        <!-- Left Half: User Profile Details & Inline Pencil Editors -->
+        <section class="profile-panel" aria-label="User Profile">
+            <div>
+                <div class="profile-identity">
+                    <div class="profile-avatar" id="profileAvatar">--</div>
+                    <div>
+                        <h1 id="profileHeadingName">My Profile</h1>
+                        <div class="profile-meta">
+                            <span id="profileRoleBadge" class="role-badge role-user">user</span>
+                            <span id="profileJoinedDate"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="profileAlert" class="auth-alert" style="margin-top:14px;margin-bottom:0;" role="status"></div>
+
+                <div class="profile-fields">
+                    <!-- Full Name Field -->
+                    <div class="profile-field-box">
+                        <div class="profile-field-label">Full Name</div>
+                        <div class="profile-field-display" id="displayNameRow">
+                            <span class="profile-field-value" id="profileFullNameValue">—</span>
+                            <button
+                                type="button"
+                                class="pencil-btn"
+                                id="editNameBtn"
+                                aria-label="Edit Full Name"
+                                title="Edit Full Name"
+                            >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 20h9"></path>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <form class="profile-field-edit" id="editNameForm">
+                            <input
+                                type="text"
+                                id="editNameInput"
+                                required
+                                minlength="2"
+                                maxlength="150"
+                                aria-label="Full Name"
+                            >
+                            <button type="submit" class="btn-inline-save">Save</button>
+                            <button type="button" class="btn-inline-cancel" id="cancelNameBtn">Cancel</button>
+                        </form>
+                    </div>
+
+                    <!-- Email Address Field -->
+                    <div class="profile-field-box">
+                        <div class="profile-field-label">Email Address</div>
+                        <div class="profile-field-display" id="displayEmailRow">
+                            <span class="profile-field-value" id="profileEmailValue">—</span>
+                            <button
+                                type="button"
+                                class="pencil-btn"
+                                id="editEmailBtn"
+                                aria-label="Edit Email Address"
+                                title="Edit Email Address"
+                            >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 20h9"></path>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <form class="profile-field-edit" id="editEmailForm">
+                            <input
+                                type="email"
+                                id="editEmailInput"
+                                required
+                                maxlength="250"
+                                aria-label="Email Address"
+                            >
+                            <button type="submit" class="btn-inline-save">Save</button>
+                            <button type="button" class="btn-inline-cancel" id="cancelEmailBtn">Cancel</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="profile-mini-stats">
+                <div class="profile-mini-stat">
+                    <strong id="profileEnrolledCount">0</strong>
+                    <span>Enrolled</span>
+                </div>
+                <div class="profile-mini-stat">
+                    <strong id="profileCompletedCount">0</strong>
+                    <span>Completed</span>
+                </div>
+                <div class="profile-mini-stat">
+                    <strong id="profileAvgProgress">0%</strong>
+                    <span>Avg Progress</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Half: Enrolled Courses & Progress Per Course -->
+        <section class="enrolled-panel" aria-label="Enrolled Courses">
+            <div class="enrolled-panel-header">
+                <div>
+                    <h2 style="display:inline-block;">Enrolled Courses</h2>
+                    <span class="enrolled-count-pill" id="enrolledPillCount">0</span>
+                </div>
+                <a href="dashboard.html" class="enrolled-course-link">Browse Courses →</a>
+            </div>
+
+            <div class="enrolled-scroll-list" id="profileEnrolledList">
+                <p style="color:#64748b;">Loading enrolled courses...</p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 Student LMS. Learn. Grow. Succeed.</p>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script src="js/profile.js"></script>
+</body>
+
+</html>

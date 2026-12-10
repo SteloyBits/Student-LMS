@@ -24,6 +24,11 @@ class UserRoleUpdate(BaseModel):
     role: UserRole
 
 
+class UserUpdate(BaseModel):
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    email: Optional[EmailStr] = None
+
+
 class UserOut(BaseModel):
     id: int
     full_name: str

@@ -170,6 +170,17 @@ function updateHeaderAuthUI(verifiedUser = null) {
         } else if (!showCreatorNav && existingCreateLink) {
             existingCreateLink.remove();
         }
+
+        const existingProfileLink = nav.querySelector('a[href="profile.html"]');
+        if (user && user.id && !existingProfileLink) {
+            const profileLink = document.createElement("a");
+            profileLink.href = "profile.html";
+            profileLink.id = "navProfileLink";
+            profileLink.textContent = "Profile";
+            nav.appendChild(profileLink);
+        } else if ((!user || !user.id) && existingProfileLink) {
+            existingProfileLink.remove();
+        }
     }
 
     let actionsBox = header.querySelector("#lmsHeaderActions");
@@ -197,7 +208,10 @@ function updateHeaderAuthUI(verifiedUser = null) {
                 : role === "instructor"
                     ? " (Instructor)"
                     : "";
-        actionsBox.innerHTML = `<a href="#" id="lmsLogoutBtn" class="login-btn">${esc(label)}${roleTag} · Logout</a>`;
+        actionsBox.innerHTML = `
+            <a href="profile.html" class="secondary-nav-btn" title="View Profile">${esc(label)}${roleTag}</a>
+            <a href="#" id="lmsLogoutBtn" class="login-btn">Logout</a>
+        `;
         document.getElementById("lmsLogoutBtn").addEventListener("click", (e) => {
             e.preventDefault();
             clearUserSession();
