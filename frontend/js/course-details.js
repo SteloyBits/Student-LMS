@@ -4,6 +4,21 @@ const courseDescriptionEl = document.getElementById("courseDescription");
 const progressBarEl = document.getElementById("progressBar");
 const progressTextEl = document.getElementById("progressText");
 const materialsList = document.getElementById("materialsList");
+const backNavLink = document.getElementById("backNavLink");
+
+function updateBackLink(isLoggedIn) {
+    if (!backNavLink) return;
+    if (isLoggedIn) {
+        backNavLink.href = "dashboard.html";
+        backNavLink.textContent = "← Back to Dashboard";
+    } else if (courseId) {
+        backNavLink.href = "course-details.html";
+        backNavLink.textContent = "← Back to Courses";
+    } else {
+        backNavLink.href = "index.html";
+        backNavLink.textContent = "← Back to Home";
+    }
+}
 
 let currentCourse = null;
 let currentMaterials = [];
@@ -33,6 +48,7 @@ async function loadCourseCatalog() {
     try {
         const verifiedUser = await waitForVerifiedSession();
         const userId = verifiedUser ? verifiedUser.id : null;
+        updateBackLink(Boolean(userId));
         const [courses, enrolled] = await Promise.all([
             apiRequest("/courses"),
             userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
@@ -69,16 +85,21 @@ async function loadCourseCatalog() {
                     .map((c) => {
                         const pct = enrollMap.has(c.id) ? enrollMap.get(c.id) : 0;
                         const enrolledTag = enrollMap.has(c.id) ? " · Enrolled" : "";
+                        const progressBlock = userId
+                            ? `
+                                <div class="progress-bar">
+                                    <div class="progress" style="width:${pct}%"></div>
+                                </div>
+                                <p>${pct}% completed${enrolledTag}</p>
+                              `
+                            : "";
                         return `
                             <div class="course-card">
                                 <div class="course-icon">📚</div>
                                 <h3>${esc(c.title)}</h3>
                                 <p>${esc(c.description)}</p>
                                 <p><strong>Category:</strong> ${esc(c.category || "General")}</p>
-                                <div class="progress-bar">
-                                    <div class="progress" style="width:${pct}%"></div>
-                                </div>
-                                <p>${pct}% completed${enrolledTag}</p>
+                                ${progressBlock}
                                 <button type="button" onclick="window.location.href='course-details.html?id=${c.id}'">
                                     Open Course
                                 </button>
@@ -102,6 +123,7 @@ async function loadCourseDetails() {
     try {
         const verifiedUser = await waitForVerifiedSession();
         const userId = verifiedUser ? verifiedUser.id : null;
+        updateBackLink(Boolean(userId));
         const [course, materials, enrollments, progressRows] = await Promise.all([
             apiRequest(`/courses/${courseId}`),
             apiRequest(`/courses/${courseId}/materials`),

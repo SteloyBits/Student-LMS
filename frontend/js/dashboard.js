@@ -20,6 +20,20 @@ function showAdminMessage(text, isError = false) {
     adminRoleMessage.style.color = isError ? "#dc2626" : "#16a34a";
 }
 
+function updateWelcomeBanner(isLoggedIn) {
+    const heading = document.querySelector(".welcome h1");
+    const subtext = document.querySelector(".welcome p");
+    if (!heading || !subtext) return;
+
+    if (isLoggedIn) {
+        heading.textContent = "Welcome to Your Learning Dashboard 👋";
+        subtext.textContent = "Discover courses and continue your learning journey.";
+    } else {
+        heading.textContent = "Explore Our Courses 📚";
+        subtext.textContent = "Browse available courses below. Sign in to enroll and track your progress.";
+    }
+}
+
 async function loadDashboard(searchQuery = "") {
     try {
         const endpoint = searchQuery
@@ -27,6 +41,7 @@ async function loadDashboard(searchQuery = "") {
             : "/courses";
 
         const userId = getStoredUserId();
+        updateWelcomeBanner(Boolean(userId));
         const [coursesData, enrolledData] = await Promise.all([
             apiRequest(endpoint),
             userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
@@ -58,15 +73,28 @@ function displayCourses(courseData) {
         return;
     }
 
+    const isLoggedIn = Boolean(getStoredUserId());
+
     courseList.innerHTML = courseData
         .map((course) => {
             const isEnrolled = enrollmentMap.has(course.id);
             const progress = isEnrolled ? enrollmentMap.get(course.id) : 0;
 
+            const progressHtml = isLoggedIn
+                ? `
+                    <div class="progress-bar">
+                        <div class="progress" style="width: ${progress}%"></div>
+                    </div>
+                    <p>${progress}% completed${isEnrolled ? " · Enrolled" : ""}</p>
+                  `
+                : "";
+
             const actionButtons = isEnrolled
                 ? `<button type="button" onclick="viewCourse(${course.id})">Continue Learning</button>`
-                : `<button type="button" onclick="enrollAndOpen(${course.id})">Enroll Now</button>
-                   <button type="button" onclick="viewCourse(${course.id})" style="background:#e2e8f0;color:#1e293b;margin-left:8px;">View Course Details</button>`;
+                : isLoggedIn
+                    ? `<button type="button" onclick="enrollAndOpen(${course.id})">Enroll Now</button>
+                       <button type="button" onclick="viewCourse(${course.id})" style="background:#e2e8f0;color:#1e293b;margin-left:8px;">View Course Details</button>`
+                    : `<button type="button" onclick="viewCourse(${course.id})">View Course Details</button>`;
 
             return `
                 <div class="course-card">
@@ -74,13 +102,7 @@ function displayCourses(courseData) {
                     <h3>${esc(course.title)}</h3>
                     <p>${esc(course.description)}</p>
                     <p><strong>Category:</strong> ${esc(course.category || "General")}</p>
-
-                    <div class="progress-bar">
-                        <div class="progress" style="width: ${progress}%"></div>
-                    </div>
-
-                    <p>${progress}% completed${isEnrolled ? " · Enrolled" : ""}</p>
-
+                    ${progressHtml}
                     <div>${actionButtons}</div>
                 </div>
             `;

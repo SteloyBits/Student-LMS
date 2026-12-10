@@ -100,9 +100,11 @@ async function apiRequest(path, method = "GET", body = null) {
 
 function applyRoleVisibility(userObj = getStoredUser(), verified = false) {
     if (!document.body) return;
+    const isAuthed = Boolean(userObj && userObj.id);
     // Only reveal privileged UI after role is verified (or immediately from fresh login response)
     const allowCreator = verified && canCreateCourses(userObj);
     const allowAdmin = verified && isAdminUser(userObj);
+    document.body.classList.toggle("is-authenticated", isAuthed);
     document.body.classList.toggle("is-course-creator", allowCreator);
     document.body.classList.toggle("is-admin", allowAdmin);
 }
@@ -357,14 +359,16 @@ function waitForVerifiedSession() {
 }
 
 async function hydrateStoredSession() {
-    applyRoleVisibility(null, false);
     const uid = getStoredUserId();
     if (!uid) {
+        applyRoleVisibility(null, false);
         updateHeaderAuthUI(null);
         sessionReadyResolve(null);
         return;
     }
 
+    // Apply authenticated state for stored session while verifying role with backend
+    applyRoleVisibility(getStoredUser(), false);
     updateHeaderAuthUI(null);
 
     try {

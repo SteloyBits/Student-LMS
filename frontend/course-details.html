@@ -14,18 +14,19 @@
     <nav>
         <a href="index.html">Home</a>
         <a href="dashboard.html">Dashboard</a>
+        <a href="course-details.html">Courses</a>
     </nav>
 </header>
 
 <section class="dashboard">
-    <a href="dashboard.html">← Back to Dashboard</a>
+    <a href="dashboard.html" id="backNavLink">← Back to Dashboard</a>
 
     <div class="welcome">
         <h1 id="courseTitle">Course Details</h1>
         <p id="courseDescription">Learn and improve your skills.</p>
     </div>
 
-    <div class="stat-card">
+    <div class="stat-card role-authenticated-only">
         <h2>Learning Progress</h2>
         <div class="progress-bar">
             <div class="progress" id="progressBar"></div>

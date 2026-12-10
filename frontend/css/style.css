@@ -527,9 +527,23 @@ body.has-bg-image .welcome p {
 }
 
 /* Role-based UI visibility: hidden by default so visitors and ordinary users never see privileged controls */
+.role-authenticated-only,
 .role-creator-only,
-.role-admin-only {
+.role-admin-only,
+nav a[href="dashboard.html"] {
     display: none !important;
+}
+
+body.is-authenticated nav a[href="dashboard.html"] {
+    display: inline !important;
+}
+
+body.is-authenticated .role-authenticated-only {
+    display: block !important;
+}
+
+body.is-authenticated .stats.role-authenticated-only {
+    display: grid !important;
 }
 
 body.is-course-creator .role-creator-only {
