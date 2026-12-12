@@ -409,6 +409,46 @@ async function hydrateStoredSession() {
     }
 }
 
+function updateLandingAuthCTAs(verifiedUser = null) {
+    const user = verifiedUser || getStoredUser();
+    const isAuthed = Boolean(user && user.id);
+
+    const heroSecondary = document.getElementById("heroSecondaryCta");
+    const bottomPrimary = document.getElementById("bottomPrimaryCta");
+    const educatorLink = document.getElementById("educatorCtaLink");
+    const footerAuth = document.getElementById("footerAuthLink");
+    const footerSignup = document.getElementById("footerSignupLink");
+
+    if (heroSecondary) {
+        heroSecondary.textContent = isAuthed ? "Open My Dashboard" : "Create Free Account";
+        heroSecondary.href = isAuthed ? "dashboard.html" : "signup.html";
+    }
+    if (bottomPrimary) {
+        bottomPrimary.textContent = isAuthed ? "Open My Dashboard →" : "Get Started for Free →";
+        bottomPrimary.href = isAuthed ? "dashboard.html" : "signup.html";
+    }
+    if (educatorLink) {
+        if (verifiedUser && canCreateCourses(verifiedUser)) {
+            educatorLink.textContent = "Create a New Course →";
+            educatorLink.href = "course-form.html";
+        } else if (isAuthed) {
+            educatorLink.textContent = "Go to Dashboard →";
+            educatorLink.href = "dashboard.html";
+        } else {
+            educatorLink.textContent = "Sign In to Manage →";
+            educatorLink.href = "login.html";
+        }
+    }
+    if (footerAuth) {
+        footerAuth.textContent = isAuthed ? "Dashboard" : "Login";
+        footerAuth.href = isAuthed ? "dashboard.html" : "login.html";
+    }
+    if (footerSignup) {
+        footerSignup.textContent = isAuthed ? "My Profile" : "Sign Up";
+        footerSignup.href = isAuthed ? "profile.html" : "signup.html";
+    }
+}
+
 async function hydrateLandingCourses() {
     const landingGrid = document.querySelector("section.courses#courses .course-grid");
     if (!landingGrid) return;
@@ -417,21 +457,75 @@ async function hydrateLandingCourses() {
         const courses = await apiRequest("/courses");
         if (!Array.isArray(courses) || courses.length === 0) return;
 
-        const icons = ["💻", "🐍", "🎨", "📚", "🚀", "🧠"];
-        landingGrid.innerHTML = courses
-            .slice(0, 6)
-            .map(
-                (course, idx) => `
-                <div class="course-card">
-                    <div class="course-icon">${icons[idx % icons.length]}</div>
-                    <h3>${esc(course.title)}</h3>
-                    <p>${esc(course.description)}</p>
-                    <p style="font-size:14px;margin-bottom:15px;"><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
-                    <a href="course-details.html?id=${course.id}">View Course →</a>
-                </div>
-            `
-            )
-            .join("");
+        const countEl = document.getElementById("heroCourseCount");
+        if (countEl) {
+            countEl.textContent = `${courses.length}`;
+        }
+
+        const icons = ["💻", "🐍", "🎨", "📚", "🚀", "🧠", "☁️", "🗄️", "⚽"];
+        const categoryBar = document.getElementById("landingCategoryBar");
+        const categories = [
+            "All",
+            ...Array.from(
+                new Set(courses.map((c) => (c.category || "General").trim()).filter(Boolean))
+            ),
+        ];
+
+        let selectedCategory = "All";
+
+        function renderFeaturedGrid() {
+            const visible =
+                selectedCategory === "All"
+                    ? courses.slice(0, 6)
+                    : courses
+                          .filter(
+                              (c) =>
+                                  (c.category || "General").trim().toLowerCase() ===
+                                  selectedCategory.toLowerCase()
+                          )
+                          .slice(0, 6);
+
+            landingGrid.innerHTML = visible
+                .map(
+                    (course, idx) => `
+                    <div class="course-card">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                            <div class="course-icon" style="margin-bottom:12px;">${icons[idx % icons.length]}</div>
+                            <span class="landing-course-tag">${esc(course.category || "General")}</span>
+                        </div>
+                        <h3>${esc(course.title)}</h3>
+                        <p>${esc(course.description)}</p>
+                        <p style="font-size:14px;margin-bottom:15px;"><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
+                        <a href="course-details.html?id=${course.id}">View Course →</a>
+                    </div>
+                `
+                )
+                .join("");
+
+            if (categoryBar) {
+                categoryBar.querySelectorAll(".category-filter-pill").forEach((btn) => {
+                    btn.classList.toggle("active", btn.dataset.cat === selectedCategory);
+                });
+            }
+        }
+
+        if (categoryBar && categories.length > 1) {
+            categoryBar.innerHTML = categories
+                .map(
+                    (cat) =>
+                        `<button type="button" class="category-filter-pill${cat === "All" ? " active" : ""}" data-cat="${esc(cat)}">${esc(cat)}</button>`
+                )
+                .join("");
+
+            categoryBar.querySelectorAll(".category-filter-pill").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    selectedCategory = btn.dataset.cat;
+                    renderFeaturedGrid();
+                });
+            });
+        }
+
+        renderFeaturedGrid();
     } catch (_) {
         // Keep static showcase cards if backend is unreachable
     }
@@ -443,6 +537,11 @@ window.isAdminUser = isAdminUser;
 window.canManageCourse = canManageCourse;
 window.waitForVerifiedSession = waitForVerifiedSession;
 
+window.addEventListener("lms:auth-changed", (e) => {
+    updateLandingAuthCTAs(e.detail);
+});
+
+updateLandingAuthCTAs(null);
 hydrateStoredSession();
 initAuthPages();
 hydrateLandingCourses();

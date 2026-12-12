@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student LMS | Learn Smarter</title>
+    <title>LearnHUB | Learn New Skills, Build Your Future</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -17,65 +17,212 @@
             <a href="dashboard.html">Dashboard</a>
             <a href="course-details.html">Courses</a>
         </nav>
-        <a href="dashboard.html" class="login-btn">Get Started</a>
+        <a href="signup.html" class="login-btn">Get Started</a>
     </header>
 
+    <!-- 1. Hero Section -->
     <section class="hero">
         <div class="hero-text">
             <p class="tagline">YOUR FUTURE STARTS HERE</p>
             <h1>Learn New Skills.<br><span>Build Your Future.</span></h1>
             <p>
-                Discover courses, access learning materials,
-                and track your learning progress all in one place.
+                Discover expert-led courses, study interactive videos, documents, quizzes, and assignments,
+                and track every step of your learning journey in one streamlined workspace.
             </p>
-            <a href="course-details.html" class="primary-btn">Explore Courses →</a>
+
+            <div class="hero-actions">
+                <a href="course-details.html" class="primary-btn">Explore Courses →</a>
+                <a href="signup.html" id="heroSecondaryCta" class="secondary-hero-btn">Create Free Account</a>
+            </div>
+
+            <div class="hero-metrics">
+                <div class="hero-metric">
+                    <strong id="heroCourseCount">9+</strong>
+                    <span>Active Courses</span>
+                </div>
+                <div class="hero-metric-divider"></div>
+                <div class="hero-metric">
+                    <strong>4 Formats</strong>
+                    <span>Video · Docs · Quiz · Labs</span>
+                </div>
+                <div class="hero-metric-divider"></div>
+                <div class="hero-metric">
+                    <strong>100%</strong>
+                    <span>Self-Paced Tracking</span>
+                </div>
+            </div>
         </div>
 
-        <div class="hero-image">
+        <div class="hero-image hero-showcase">
+            <div class="floating-pill floating-pill-top">🎬 Video · 📄 Docs · 🧠 Quizzes</div>
             <div class="learning-card">
                 <div class="book-icon">📚</div>
                 <h3>Keep Learning!</h3>
-                <p>Your journey to success begins today.</p>
+                <p>Your journey to mastery begins today.</p>
                 <div class="progress-bar">
                     <div class="progress"></div>
                 </div>
                 <small>98% Learning Progress</small>
             </div>
+            <div class="floating-pill floating-pill-bottom">✅ Real-Time Progress Sync</div>
         </div>
     </section>
 
+    <!-- 2. Core Platform Features -->
+    <section class="landing-section">
+        <div class="landing-section-header">
+            <p class="tagline">WHY LEARNHUB</p>
+            <h2>Everything You Need to Master New Topics</h2>
+            <p class="section-text">Designed for focused learning without the clutter.</p>
+        </div>
+
+        <div class="features-grid">
+            <article class="feature-card">
+                <div class="feature-icon">🎬</div>
+                <h3>Rich Multi-Format Lessons</h3>
+                <p>Engage with video walkthroughs, structured reading documents, knowledge-check quizzes, and hands-on assignments.</p>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-icon">📈</div>
+                <h3>Visual Progress Milestones</h3>
+                <p>Mark materials completed as you finish them and watch your per-course completion bars update in real time.</p>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-icon">👨‍🏫</div>
+                <h3>Instructor-Curated Tracks</h3>
+                <p>Learn from dedicated instructors across Software Engineering, AI, Python, Data Science, Cloud, and Design.</p>
+            </article>
+
+            <article class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3>Personal Learning Profile</h3>
+                <p>Manage your account details and review every enrolled course at a glance from a distraction-free profile view.</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- 3. Live Featured Courses with Category Filter Pills -->
     <section class="courses" id="courses">
-        <h2>Explore Our Courses</h2>
-        <p class="section-text">Start learning something new today.</p>
+        <div class="landing-section-header">
+            <p class="tagline">FEATURED CATALOG</p>
+            <h2>Explore Our Courses</h2>
+            <p class="section-text">Pick a subject below and start learning something new today.</p>
+        </div>
 
-        <div class="course-grid">
+        <div class="landing-category-bar" id="landingCategoryBar"></div>
 
+        <div class="course-grid" id="landingCourseGrid">
             <div class="course-card">
                 <div class="course-icon">💻</div>
                 <h3>Web Development</h3>
-                <p>Learn HTML, CSS and JavaScript to build modern websites.</p>
-                <a href="dashboard.html">View Course →</a>
+                <p>Learn HTML, CSS, JavaScript, and FastAPI to build modern full-stack web applications.</p>
+                <a href="course-details.html">View Course →</a>
             </div>
 
             <div class="course-card">
                 <div class="course-icon">🐍</div>
                 <h3>Python Programming</h3>
-                <p>Learn programming fundamentals using Python.</p>
-                <a href="dashboard.html">View Course →</a>
+                <p>Master Python fundamentals, data structures, and object-oriented programming from scratch.</p>
+                <a href="course-details.html">View Course →</a>
             </div>
 
             <div class="course-card">
                 <div class="course-icon">🎨</div>
-                <h3>UI/UX Design</h3>
-                <p>Discover how to design beautiful and user-friendly interfaces.</p>
-                <a href="dashboard.html">View Course →</a>
+                <h3>UI/UX Product Design</h3>
+                <p>Discover visual hierarchy, accessibility, wireframing, and user-friendly interface systems.</p>
+                <a href="course-details.html">View Course →</a>
             </div>
+        </div>
 
+        <div class="catalog-cta-wrap">
+            <a href="course-details.html" class="secondary-hero-btn">View All Courses →</a>
         </div>
     </section>
 
-    <footer>
-        <p>© 2026 Student LMS. Learn. Grow. Succeed.</p>
+    <!-- 4. How It Works (3 Steps) -->
+    <section class="landing-section">
+        <div class="landing-section-header">
+            <p class="tagline">HOW IT WORKS</p>
+            <h2>Start Learning in Three Simple Steps</h2>
+            <p class="section-text">Go from curious visitor to tracking completed courses in under a minute.</p>
+        </div>
+
+        <div class="steps-grid">
+            <div class="step-card">
+                <span class="step-number">01</span>
+                <h3>Create Your Account</h3>
+                <p>Sign up with your name and email to unlock course enrollment, progress tracking, and your student profile.</p>
+            </div>
+
+            <div class="step-card">
+                <span class="step-number">02</span>
+                <h3>Enroll in Any Course</h3>
+                <p>Browse the catalog by topic or instructor and enroll with a single click to add courses to your learning list.</p>
+            </div>
+
+            <div class="step-card">
+                <span class="step-number">03</span>
+                <h3>Complete &amp; Track Mastery</h3>
+                <p>Study each video, document, quiz, and assignment at your own pace and check off milestones toward 100% completion.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. Built for Students & Educators -->
+    <section class="landing-section">
+        <div class="roles-showcase">
+            <div class="role-highlight-card">
+                <span class="role-pill">For Learners</span>
+                <h3>Stay Organized Across Every Subject</h3>
+                <p>
+                    Keep your enrolled courses separated at the top of your catalog, resume lessons with one click,
+                    and monitor your average completion right from your dashboard or profile.
+                </p>
+                <a href="course-details.html" class="enrolled-course-link">Browse Available Courses →</a>
+            </div>
+
+            <div class="role-highlight-card">
+                <span class="role-pill role-pill-accent">For Instructors &amp; Admins</span>
+                <h3>Publish Courses &amp; Manage Teams Cleanly</h3>
+                <p>
+                    Dedicated workspaces for creating courses, attaching multi-format learning resources,
+                    assigning instructors to subjects, and managing platform roles without dashboard clutter.
+                </p>
+                <a href="login.html" id="educatorCtaLink" class="enrolled-course-link">Sign In to Manage →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Final Call-to-Action Banner -->
+    <section class="landing-cta-wrap">
+        <div class="landing-cta-banner">
+            <div>
+                <h2>Ready to Level Up Your Skills?</h2>
+                <p>Join LearnHUB today and start tracking your progress across expert-curated courses.</p>
+            </div>
+            <div class="landing-cta-buttons">
+                <a href="signup.html" id="bottomPrimaryCta" class="cta-white-btn">Get Started for Free →</a>
+                <a href="course-details.html" class="cta-outline-btn">Browse Catalog</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="landing-footer">
+        <div class="landing-footer-inner">
+            <div class="landing-footer-brand">
+                <a href="index.html" class="logo">Learn<span>HUB</span></a>
+                <p>Modern learning management for students, instructors, and teams.</p>
+            </div>
+            <div class="landing-footer-links">
+                <a href="index.html">Home</a>
+                <a href="course-details.html">Courses</a>
+                <a href="login.html" id="footerAuthLink">Login</a>
+                <a href="signup.html" id="footerSignupLink">Sign Up</a>
+            </div>
+        </div>
+        <p class="landing-footer-copy">© 2026 LearnHUB · Student LMS. Learn. Grow. Succeed.</p>
     </footer>
 
     <script src="js/auth.js"></script>
