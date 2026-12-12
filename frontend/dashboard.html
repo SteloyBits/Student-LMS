@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -28,7 +27,6 @@
         <div class="stat-card">
             <h2 id="totalCourses">0</h2>
             <p>Available Courses</p>
-            
         </div>
         <div class="stat-card">
             <h2 id="completedCourses">0</h2>
@@ -49,46 +47,9 @@
         >
     </div>
 
+    <p id="message" style="margin-bottom:15px;"></p>
+
     <div class="course-grid" id="courseList"></div>
-
-    <section class="add-course role-creator-only" id="addCourseSection">
-        <h2>Create a New Course</h2>
-
-        <form id="courseForm">
-            <input
-                type="text"
-                id="courseTitle"
-                placeholder="Course Title"
-                required
-            >
-
-            <textarea
-                id="courseDescription"
-                placeholder="Course Description"
-                required
-            ></textarea>
-
-            <input
-                type="text"
-                id="courseCategory"
-                placeholder="Course Category"
-                required
-            >
-
-            <button type="submit" class="primary-btn">
-                Add Course
-            </button>
-        </form>
-
-        <p id="message"></p>
-    </section>
-
-    <section class="add-course role-admin-only" id="adminUsersSection">
-        <h2>Manage Users &amp; Roles</h2>
-        <p style="color:#64748b;margin-bottom:15px;">Assign <strong>user</strong>, <strong>instructor</strong>, or <strong>admin</strong> privileges.</p>
-        <div id="adminUsersList" style="overflow-x:auto;"></div>
-        <p id="adminRoleMessage" style="margin-top:12px;"></p>
-    </section>
 </section>
 
 <footer>

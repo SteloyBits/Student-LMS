@@ -30,10 +30,41 @@ header {
     color: #6366f1;
 }
 
+nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
 nav a {
     text-decoration: none;
     color: #475569;
-    margin: 0 15px;
+    margin: 0 10px;
+}
+
+nav a.active-nav {
+    color: #6366f1;
+    font-weight: bold;
+}
+
+nav a.nav-role-btn {
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 14px;
+    margin: 0 4px;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+nav a.nav-role-btn:hover,
+nav a.nav-role-btn.active-nav {
+    background: #6366f1;
+    color: #ffffff;
+    border-color: #6366f1;
 }
 
 .login-btn,
@@ -535,7 +566,7 @@ nav a[href="dashboard.html"] {
 }
 
 body.is-authenticated nav a[href="dashboard.html"] {
-    display: inline !important;
+    display: inline-block !important;
 }
 
 body.is-authenticated .role-authenticated-only {

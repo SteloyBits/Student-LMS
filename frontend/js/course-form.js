@@ -72,6 +72,26 @@ async function guardAndPrefillCourseForm() {
         return;
     }
 
+    const instructorSelect = document.getElementById("instructorSelect");
+    if (instructorSelect && isAdminUser(verifiedUser)) {
+        try {
+            const users = await apiRequest("/auth/users");
+            const instructors = (users || []).filter(
+                (u) => String(u.role).toLowerCase() === "instructor"
+            );
+            instructorSelect.innerHTML =
+                `<option value="${verifiedUser.id}">Myself (${esc(verifiedUser.full_name)})</option>` +
+                instructors
+                    .map(
+                        (inst) =>
+                            `<option value="${inst.id}">${esc(inst.full_name)} (${esc(inst.email)})</option>`
+                    )
+                    .join("");
+        } catch (_) {
+            // Keep default option if user fetch fails
+        }
+    }
+
     if (!editCourseId) return;
 
     const heading = document.querySelector(".welcome h1");
@@ -95,6 +115,9 @@ async function guardAndPrefillCourseForm() {
         document.getElementById("title").value = course.title || "";
         document.getElementById("description").value = course.description || "";
         document.getElementById("category").value = course.category || "";
+        if (instructorSelect && course.instructor_id) {
+            instructorSelect.value = String(course.instructor_id);
+        }
     } catch (err) {
         showFormMessage(`Unable to load course: ${err.message}`, true);
     }
@@ -125,18 +148,28 @@ form.addEventListener("submit", async function (event) {
     try {
         let targetCourseId = editCourseId;
 
+        const instructorSelect = document.getElementById("instructorSelect");
+        const chosenInstructorId =
+            isAdminUser(user) && instructorSelect && instructorSelect.value
+                ? Number(instructorSelect.value)
+                : user.id;
+
         if (editCourseId) {
-            await apiRequest(`/courses/${editCourseId}`, "PUT", {
+            const updatePayload = {
                 title,
                 description,
                 category: category || null,
-            });
+            };
+            if (isAdminUser(user)) {
+                updatePayload.instructor_id = chosenInstructorId;
+            }
+            await apiRequest(`/courses/${editCourseId}`, "PUT", updatePayload);
         } else {
             const createdCourse = await apiRequest("/courses", "POST", {
                 title,
                 description,
                 category: category || null,
-                instructor_id: user.id,
+                instructor_id: chosenInstructorId,
             });
             targetCourseId = createdCourse.id;
         }

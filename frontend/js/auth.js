@@ -158,31 +158,56 @@ function updateHeaderAuthUI(verifiedUser = null) {
     if (!header) return;
 
     const user = verifiedUser || getStoredUser();
+    const isAuthed = Boolean(user && user.id);
     const showCreatorNav = Boolean(verifiedUser && canCreateCourses(verifiedUser));
+    const showAdminNav = Boolean(verifiedUser && isAdminUser(verifiedUser));
+    const currentPage = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
 
     const nav = header.querySelector("nav");
     if (nav) {
-        const existingCreateLink = nav.querySelector('a[href="course-form.html"]');
-        if (showCreatorNav && !existingCreateLink) {
-            const createLink = document.createElement("a");
-            createLink.href = "course-form.html";
-            createLink.id = "navCreateCourseLink";
-            createLink.textContent = "Create Course";
-            nav.appendChild(createLink);
-        } else if (!showCreatorNav && existingCreateLink) {
-            existingCreateLink.remove();
-        }
-
-        const existingProfileLink = nav.querySelector('a[href="profile.html"]');
-        if (user && user.id && !existingProfileLink) {
-            const profileLink = document.createElement("a");
+        // Profile link for all authenticated users
+        let profileLink = nav.querySelector('a[href="profile.html"]');
+        if (isAuthed && !profileLink) {
+            profileLink = document.createElement("a");
             profileLink.href = "profile.html";
             profileLink.id = "navProfileLink";
             profileLink.textContent = "Profile";
             nav.appendChild(profileLink);
-        } else if ((!user || !user.id) && existingProfileLink) {
-            existingProfileLink.remove();
+        } else if (!isAuthed && profileLink) {
+            profileLink.remove();
         }
+
+        // Elevated Button 1: "+ Create Course" (Instructor + Admin)
+        let createBtn = nav.querySelector('a[href="course-form.html"]');
+        if (showCreatorNav && !createBtn) {
+            createBtn = document.createElement("a");
+            createBtn.href = "course-form.html";
+            createBtn.id = "navCreateCourseLink";
+            createBtn.className = "nav-role-btn";
+            createBtn.textContent = "+ Create Course";
+            nav.appendChild(createBtn);
+        } else if (!showCreatorNav && createBtn) {
+            createBtn.remove();
+        }
+
+        // Elevated Button 2: "Manage Users" (Admin ONLY)
+        let manageUsersBtn = nav.querySelector('a[href="manage-users.html"]');
+        if (showAdminNav && !manageUsersBtn) {
+            manageUsersBtn = document.createElement("a");
+            manageUsersBtn.href = "manage-users.html";
+            manageUsersBtn.id = "navManageUsersLink";
+            manageUsersBtn.className = "nav-role-btn";
+            manageUsersBtn.textContent = "Manage Users";
+            nav.appendChild(manageUsersBtn);
+        } else if (!showAdminNav && manageUsersBtn) {
+            manageUsersBtn.remove();
+        }
+
+        // Highlight active page link/button
+        nav.querySelectorAll("a").forEach((link) => {
+            const linkFile = (link.getAttribute("href") || "").split("?")[0].toLowerCase();
+            link.classList.toggle("active-nav", linkFile === currentPage);
+        });
     }
 
     let actionsBox = header.querySelector("#lmsHeaderActions");
@@ -198,8 +223,6 @@ function updateHeaderAuthUI(verifiedUser = null) {
             header.appendChild(actionsBox);
         }
     }
-
-    const currentPage = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
 
     if (user && user.id) {
         const label = user.full_name || user.email || `User #${user.id}`;
