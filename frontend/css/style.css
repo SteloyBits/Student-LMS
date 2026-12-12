@@ -1401,3 +1401,68 @@ body.is-admin .role-admin-only {
         text-align: center;
     }
 }
+
+/* =========================================================
+   Sequential Material Locking (Learner Role)
+   ========================================================= */
+.material-step-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.material-step-badge {
+    display: inline-block;
+    background: #eef2ff;
+    color: #4338ca;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.material-type-pill {
+    display: inline-block;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.course-card.material-card-locked {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    opacity: 0.78;
+    box-shadow: none;
+}
+
+.course-card.material-card-locked h3 {
+    color: #64748b;
+}
+
+.course-card.material-card-locked .material-step-badge {
+    background: #e2e8f0;
+    color: #64748b;
+}
+
+.material-locked-label {
+    color: #64748b;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.material-prereq-hint {
+    font-size: 13px;
+    color: #64748b;
+    font-style: italic;
+}
+
+.course-card button.btn-material-locked {
+    background: #cbd5e1;
+    color: #475569;
+    cursor: not-allowed;
+}

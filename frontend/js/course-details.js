@@ -276,40 +276,82 @@ function renderCourseHeader(verifiedUser) {
 
 function renderMaterials(verifiedUser) {
     const canManage = canManageCourse(currentCourse, verifiedUser);
+    const viewerRole = getUserRole(verifiedUser);
+    const isExemptFromLocks = viewerRole === "instructor" || viewerRole === "admin";
     let html = "";
 
     if (!currentMaterials.length) {
         html += `<p style="color:#64748b;margin-bottom:20px;">No learning materials have been added to this course yet.</p>`;
     } else {
+        if (viewerRole === "user") {
+            html += `<p style="color:#475569;margin-bottom:16px;font-size:14px;">Complete each material in order to unlock the next step.</p>`;
+        }
+
         html += `<div class="course-grid" style="margin-bottom:25px;">`;
-        currentMaterials.forEach((material) => {
+        let allPrecedingCompleted = true;
+
+        currentMaterials.forEach((material, idx) => {
             const completed = completedMaterialIds.has(material.id);
+            const isLocked =
+                !isExemptFromLocks &&
+                (Boolean(material.is_locked) || (idx > 0 && !allPrecedingCompleted));
+
+            const prevMaterial = idx > 0 ? currentMaterials[idx - 1] : null;
+
             const hasExternalLink =
+                !isLocked &&
                 material.resource_url &&
                 (material.resource_url.startsWith("http://") ||
                     material.resource_url.startsWith("https://"));
 
-            const linkHtml = hasExternalLink
-                ? `<p><a href="${esc(material.resource_url)}" target="_blank" rel="noopener noreferrer">Open ${esc(material.material_type)} ↗</a></p>`
-                : `<p><strong>Type:</strong> ${esc(material.material_type)}</p>`;
+            let linkHtml = "";
+            if (isLocked) {
+                linkHtml = `<p class="material-locked-label">🔒 Locked ${esc(material.material_type)}</p>`;
+            } else if (hasExternalLink) {
+                linkHtml = `<p><a href="${esc(material.resource_url)}" target="_blank" rel="noopener noreferrer">Open ${esc(material.material_type)} ↗</a></p>`;
+            } else {
+                linkHtml = `<p><strong>Resource:</strong> ${esc(material.material_type)} Lesson</p>`;
+            }
+
+            let statusHtml = "";
+            if (isLocked) {
+                const prereqText = prevMaterial
+                    ? `Complete Step ${idx} ("${esc(prevMaterial.title)}") to unlock`
+                    : "Complete the previous material to unlock";
+                statusHtml = `<p class="material-prereq-hint">${prereqText}</p>`;
+            } else {
+                statusHtml = `<p>${completed ? "Completed ✅" : "Unlocked · Not Completed"}</p>`;
+            }
 
             const deleteBtnHtml = canManage
                 ? `<button type="button" onclick="handleDeleteMaterial(${material.id})" style="background:#fee2e2;color:#b91c1c;margin-left:8px;">Remove</button>`
                 : "";
 
+            const actionBtnHtml = isLocked
+                ? `<button type="button" class="btn-material-locked" disabled title="Complete the previous material first">🔒 Locked</button>`
+                : `<button type="button" onclick="toggleMaterial(${material.id}, ${!completed})">
+                       ${completed ? "Completed (Undo)" : "Mark as Completed"}
+                   </button>`;
+
             html += `
-                <div class="course-card">
+                <div class="course-card${isLocked ? " material-card-locked" : ""}">
+                    <div class="material-step-row">
+                        <span class="material-step-badge">Step ${idx + 1}</span>
+                        <span class="material-type-pill">${esc(material.material_type)}</span>
+                    </div>
                     <h3>${esc(material.title)}</h3>
                     ${linkHtml}
-                    <p>${completed ? "Completed ✅" : "Not Completed"}</p>
+                    ${statusHtml}
                     <div>
-                        <button type="button" onclick="toggleMaterial(${material.id}, ${!completed})">
-                            ${completed ? "Completed (Undo)" : "Mark as Completed"}
-                        </button>
+                        ${actionBtnHtml}
                         ${deleteBtnHtml}
                     </div>
                 </div>
             `;
+
+            if (!completed) {
+                allPrecedingCompleted = false;
+            }
         });
         html += `</div>`;
     }

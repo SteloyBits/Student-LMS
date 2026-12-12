@@ -89,6 +89,8 @@ class MaterialCreate(MaterialBase):
 class MaterialOut(MaterialBase):
     id: int
     course_id: int
+    resource_url: str = ""
+    is_locked: bool = False
     created_at: Optional[datetime] = None
 
 

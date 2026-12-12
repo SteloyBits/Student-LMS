@@ -35,6 +35,7 @@ def _upsert_progress(
     course_id: int,
     material_id: int,
     is_completed: bool,
+    caller_role: Optional[UserRole] = None,
 ) -> Progress:
     if not db.get(User, user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
@@ -42,6 +43,42 @@ def _upsert_progress(
     material = db.get(Material, material_id)
     if not material or material.course_id != course_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Material not found")
+
+    target_role = get_user_role(db, user_id)
+    enforce_sequential = target_role == UserRole.USER and caller_role != UserRole.ADMIN
+
+    ordered_materials: list[Material] = []
+    target_index = -1
+
+    if enforce_sequential:
+        ordered_materials = list(
+            db.exec(
+                select(Material)
+                .where(Material.course_id == course_id)
+                .order_by(Material.id)
+            ).all()
+        )
+        for idx, item in enumerate(ordered_materials):
+            if item.id == material_id:
+                target_index = idx
+                break
+
+        if is_completed and target_index > 0:
+            completed_rows = db.exec(
+                select(Progress).where(
+                    Progress.user_id == user_id,
+                    Progress.course_id == course_id,
+                    Progress.is_completed == True,  # noqa: E712
+                )
+            ).all()
+            completed_ids = {row.material_id for row in completed_rows}
+
+            for prev_mat in ordered_materials[:target_index]:
+                if prev_mat.id not in completed_ids:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail=f'This material is locked. Complete "{prev_mat.title}" first.',
+                    )
 
     record = db.exec(
         select(Progress).where(
@@ -51,9 +88,10 @@ def _upsert_progress(
         )
     ).first()
 
+    now_utc = datetime.now(timezone.utc)
     if record:
         record.is_completed = is_completed
-        record.updated_at = datetime.now(timezone.utc)
+        record.updated_at = now_utc
         db.add(record)
     else:
         record = Progress(
@@ -63,6 +101,25 @@ def _upsert_progress(
             is_completed=is_completed,
         )
         db.add(record)
+
+    # If a learner unchecks an earlier material, re-lock/reset downstream materials to keep sequence consistent
+    if enforce_sequential and not is_completed and target_index >= 0:
+        downstream_ids = {
+            m.id for m in ordered_materials[target_index + 1 :] if m.id is not None
+        }
+        if downstream_ids:
+            downstream_rows = db.exec(
+                select(Progress).where(
+                    Progress.user_id == user_id,
+                    Progress.course_id == course_id,
+                    Progress.material_id.in_(downstream_ids),
+                    Progress.is_completed == True,  # noqa: E712
+                )
+            ).all()
+            for d_row in downstream_rows:
+                d_row.is_completed = False
+                d_row.updated_at = now_utc
+                db.add(d_row)
 
     db.commit()
     db.refresh(record)
@@ -97,12 +154,14 @@ def record_progress(
     db: Session = Depends(get_db),
 ):
     _assert_self_or_admin(db, current_user, payload.user_id)
+    caller_role = get_user_role(db, current_user.id)
     return _upsert_progress(
         db=db,
         user_id=payload.user_id,
         course_id=payload.course_id,
         material_id=payload.material_id,
         is_completed=payload.is_completed,
+        caller_role=caller_role,
     )
 
 
@@ -163,12 +222,14 @@ def update_material_progress(
     db: Session = Depends(get_db),
 ):
     _assert_self_or_admin(db, current_user, payload.user_id)
+    caller_role = get_user_role(db, current_user.id)
     return _upsert_progress(
         db=db,
         user_id=payload.user_id,
         course_id=course_id,
         material_id=material_id,
         is_completed=payload.is_completed,
+        caller_role=caller_role,
     )
 
 
@@ -197,6 +258,29 @@ def reset_material_progress(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Progress record not found",
         )
+
+    caller_role = get_user_role(db, current_user.id)
+    target_role = get_user_role(db, user_id)
+    if target_role == UserRole.USER and caller_role != UserRole.ADMIN:
+        ordered = list(
+            db.exec(
+                select(Material)
+                .where(Material.course_id == course_id)
+                .order_by(Material.id)
+            ).all()
+        )
+        idx = next((i for i, m in enumerate(ordered) if m.id == material_id), -1)
+        if idx >= 0:
+            downstream_ids = {m.id for m in ordered[idx + 1 :] if m.id is not None}
+            if downstream_ids:
+                for d_row in db.exec(
+                    select(Progress).where(
+                        Progress.user_id == user_id,
+                        Progress.course_id == course_id,
+                        Progress.material_id.in_(downstream_ids),
+                    )
+                ).all():
+                    db.delete(d_row)
 
     db.delete(record)
     db.commit()
