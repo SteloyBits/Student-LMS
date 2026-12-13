@@ -58,10 +58,12 @@ function renderCatalogCard(c, userId, enrollMap) {
 
     return `
         <div class="course-card">
-            <div class="course-icon">📚</div>
+            <div class="course-card-thumb">
+                <img src="${esc(getCourseCoverImage(c))}" alt="${esc(c.title)}" loading="lazy">
+                <span class="course-card-thumb-badge">${esc(c.category || "General")}</span>
+            </div>
             <h3>${esc(c.title)}</h3>
             <p>${esc(c.description)}</p>
-            <p><strong>Category:</strong> ${esc(c.category || "General")}</p>
             <p><strong>Instructor:</strong> ${esc(c.instructor_name || "Unassigned")}</p>
             ${progressBlock}
             <div>${actionHtml}</div>

@@ -194,6 +194,41 @@ nav a.nav-role-btn.active-nav {
     border-radius: 15px;
     text-align: left;
     box-shadow: 0 5px 20px #00000008;
+    overflow: hidden;
+}
+
+.course-card-thumb {
+    margin: -30px -30px 20px -30px;
+    aspect-ratio: 16 / 9;
+    background: #172554;
+    overflow: hidden;
+    position: relative;
+}
+
+.course-card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.35s ease;
+}
+
+.course-card:hover .course-card-thumb img {
+    transform: scale(1.04);
+}
+
+.course-card-thumb-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(6px);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(199, 210, 254, 0.35);
 }
 
 .course-icon {

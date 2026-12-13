@@ -7,6 +7,54 @@ const isLocalStaticServer =
 
 const API_BASE_URL = isLocalStaticServer ? "http://127.0.0.1:8000" : "";
 
+const COURSE_IMAGE_BY_ID = {
+    1: "images/courses/course-fullstack.jpg",
+    2: "images/courses/course-python.jpg",
+    3: "images/courses/course-football.jpg",
+    4: "images/courses/course-transformers.jpg",
+    5: "images/courses/course-fastapi.jpg",
+    6: "images/courses/course-datascience.jpg",
+    7: "images/courses/course-uiux.jpg",
+    8: "images/courses/course-cloud.jpg",
+    9: "images/courses/course-postgres.jpg",
+};
+
+function getCourseCoverImage(course) {
+    if (!course) return "images/courses/course-default.jpg";
+    if (course.image_url) return course.image_url;
+
+    const idNum = Number(course.id);
+    if (idNum && COURSE_IMAGE_BY_ID[idNum]) {
+        return COURSE_IMAGE_BY_ID[idNum];
+    }
+
+    const haystack = `${course.title || ""} ${course.category || ""}`.toLowerCase();
+    if (/fastapi|rest api|api/.test(haystack)) return "images/courses/course-fastapi.jpg";
+    if (/transformer|artificial intelligence|\bai\b|neural|deep learning|llm|gpt/.test(haystack)) {
+        return "images/courses/course-transformers.jpg";
+    }
+    if (/data science|machine learning|analytics|pandas/.test(haystack)) {
+        return "images/courses/course-datascience.jpg";
+    }
+    if (/python/.test(haystack)) return "images/courses/course-python.jpg";
+    if (/ui\/ux|\bux\b|\bui\b|design|figma/.test(haystack)) {
+        return "images/courses/course-uiux.jpg";
+    }
+    if (/cloud|serverless|devops|vercel|aws|deploy/.test(haystack)) {
+        return "images/courses/course-cloud.jpg";
+    }
+    if (/postgres|sql|database|relational/.test(haystack)) {
+        return "images/courses/course-postgres.jpg";
+    }
+    if (/football|soccer|wing|tactic|sport/.test(haystack)) {
+        return "images/courses/course-football.jpg";
+    }
+    if (/web|full-stack|fullstack|frontend|javascript|html|software/.test(haystack)) {
+        return "images/courses/course-fullstack.jpg";
+    }
+    return "images/courses/course-default.jpg";
+}
+
 function esc(value) {
     const div = document.createElement("div");
     div.textContent = value ?? "";
@@ -487,11 +535,11 @@ async function hydrateLandingCourses() {
 
             landingGrid.innerHTML = visible
                 .map(
-                    (course, idx) => `
+                    (course) => `
                     <div class="course-card">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-                            <div class="course-icon" style="margin-bottom:12px;">${icons[idx % icons.length]}</div>
-                            <span class="landing-course-tag">${esc(course.category || "General")}</span>
+                        <div class="course-card-thumb">
+                            <img src="${esc(getCourseCoverImage(course))}" alt="${esc(course.title)}" loading="lazy">
+                            <span class="course-card-thumb-badge">${esc(course.category || "General")}</span>
                         </div>
                         <h3>${esc(course.title)}</h3>
                         <p>${esc(course.description)}</p>
@@ -531,6 +579,7 @@ async function hydrateLandingCourses() {
     }
 }
 
+window.getCourseCoverImage = getCourseCoverImage;
 window.getUserRole = getUserRole;
 window.canCreateCourses = canCreateCourses;
 window.isAdminUser = isAdminUser;

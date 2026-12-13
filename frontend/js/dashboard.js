@@ -89,10 +89,12 @@ function displayCourses(courseData) {
 
             return `
                 <div class="course-card">
-                    <div class="course-icon">📚</div>
+                    <div class="course-card-thumb">
+                        <img src="${esc(getCourseCoverImage(course))}" alt="${esc(course.title)}" loading="lazy">
+                        <span class="course-card-thumb-badge">${esc(course.category || "General")}</span>
+                    </div>
                     <h3>${esc(course.title)}</h3>
                     <p>${esc(course.description)}</p>
-                    <p><strong>Category:</strong> ${esc(course.category || "General")}</p>
                     <p><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
                     ${progressHtml}
                     <div>${actionButtons}</div>
