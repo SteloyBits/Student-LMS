@@ -1,11 +1,13 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 try:
     from backend.models import MaterialType, UserRole
-except ImportError:
+except ModuleNotFoundError as exc:
+    if exc.name != "backend" and not (exc.name or "").startswith("backend."):
+        raise
     from models import MaterialType, UserRole
 
 
@@ -32,11 +34,23 @@ class UserUpdate(BaseModel):
 class UserOut(BaseModel):
     id: int
     full_name: str
-    email: EmailStr
+    email: str
     role: UserRole = UserRole.USER
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def _normalize_role(cls, value):
+        if isinstance(value, UserRole):
+            return value
+        if isinstance(value, str):
+            lowered = value.strip().lower()
+            for member in UserRole:
+                if member.value == lowered:
+                    return member
+        return UserRole.USER
 
 
 class CourseBase(BaseModel):

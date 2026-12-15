@@ -5,7 +5,9 @@ from pydantic import BaseModel, ConfigDict
 
 try:
     from backend.schemas.user_course import CourseOut
-except ImportError:
+except ModuleNotFoundError as exc:
+    if exc.name != "backend" and not (exc.name or "").startswith("backend."):
+        raise
     from schemas.user_course import CourseOut
 
 

@@ -127,19 +127,29 @@ async function apiRequest(path, method = "GET", body = null) {
     }
 
     const response = await fetch(`${API_BASE_URL}${path}`, options);
-    const data =
-        response.status === 204
-            ? null
-            : await response.json().catch(() => null);
+    let data = null;
+    if (response.status !== 204) {
+        const rawText = await response.text().catch(() => "");
+        if (rawText) {
+            try {
+                data = JSON.parse(rawText);
+            } catch (_) {
+                data = null;
+            }
+        }
+    }
 
     if (!response.ok) {
         const detail = data && data.detail;
+        const vercelErr = response.headers.get("x-vercel-error");
         const errMsg =
             typeof detail === "string"
                 ? detail
                 : Array.isArray(detail) && detail.length > 0
                     ? detail.map((item) => item.msg).join(", ")
-                    : `Request failed (${response.status})`;
+                    : vercelErr
+                        ? `Server error (${response.status}: ${vercelErr}). Verify DATABASE_URL in Vercel Environment Variables.`
+                        : `Request failed (${response.status})`;
         throw new Error(errMsg);
     }
 

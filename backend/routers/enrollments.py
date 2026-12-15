@@ -12,7 +12,9 @@ try:
         EnrollmentCreate,
         EnrollmentOut,
     )
-except ImportError:
+except ModuleNotFoundError as exc:
+    if exc.name != "backend" and not (exc.name or "").startswith("backend."):
+        raise
     from database import get_db
     from models import Course, Enrollment, Material, Progress, User, UserRole
     from routers.auth import get_current_user, get_user_role

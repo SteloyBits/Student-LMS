@@ -15,7 +15,9 @@ try:
         UserRoleUpdate,
         UserUpdate,
     )
-except ImportError:
+except ModuleNotFoundError as exc:
+    if exc.name != "backend" and not (exc.name or "").startswith("backend."):
+        raise
     from database import get_db
     from models import User, UserRole
     from schemas.user_course import (
@@ -30,16 +32,27 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    pw_bytes = password.encode("utf-8")
+    if len(pw_bytes) > 72:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password cannot exceed 72 bytes.",
+        )
+    return bcrypt.hashpw(pw_bytes, bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    if not plain_password or not hashed_password:
+        return False
+    pw_bytes = plain_password.encode("utf-8")
+    if len(pw_bytes) > 72:
+        return False
     try:
         return bcrypt.checkpw(
-            plain_password.encode("utf-8"),
+            pw_bytes,
             hashed_password.encode("utf-8"),
         )
-    except ValueError:
+    except (ValueError, TypeError):
         return False
 
 

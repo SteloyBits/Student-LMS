@@ -8,7 +8,9 @@ try:
     from backend.models import Course, Material, Progress, User, UserRole
     from backend.routers.auth import get_user_role, require_roles
     from backend.schemas.user_course import MaterialBase, MaterialOut, MaterialUpdate
-except ImportError:
+except ModuleNotFoundError as exc:
+    if exc.name != "backend" and not (exc.name or "").startswith("backend."):
+        raise
     from database import get_db
     from models import Course, Material, Progress, User, UserRole
     from routers.auth import get_user_role, require_roles
