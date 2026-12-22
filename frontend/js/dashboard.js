@@ -94,6 +94,7 @@ function displayCourses(courseData) {
                         <span class="course-card-thumb-badge">${esc(course.category || "General")}</span>
                     </div>
                     <h3>${esc(course.title)}</h3>
+                    ${renderCourseRatingBadge(course)}
                     <p>${esc(course.description)}</p>
                     <p><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
                     ${progressHtml}

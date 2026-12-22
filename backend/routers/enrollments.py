@@ -7,6 +7,7 @@ try:
     from backend.database import get_db
     from backend.models import Course, Enrollment, Material, Progress, User, UserRole
     from backend.routers.auth import get_current_user, get_user_role
+    from backend.routers.reviews import get_course_rating_stats
     from backend.schemas.learning import (
         EnrolledCourseOut,
         EnrollmentCreate,
@@ -18,6 +19,7 @@ except ModuleNotFoundError as exc:
     from database import get_db
     from models import Course, Enrollment, Material, Progress, User, UserRole
     from routers.auth import get_current_user, get_user_role
+    from routers.reviews import get_course_rating_stats
     from schemas.learning import (
         EnrolledCourseOut,
         EnrollmentCreate,
@@ -97,6 +99,7 @@ def get_user_enrollments(user_id: int, db: Session = Depends(get_db)):
         else []
     )
     instructor_map = {u.id: u.full_name for u in instructors if u.id is not None}
+    rating_stats = get_course_rating_stats(db, courses_by_id.keys())
 
     results: list[EnrolledCourseOut] = []
     for enrollment in enrollments:
@@ -105,6 +108,9 @@ def get_user_enrollments(user_id: int, db: Session = Depends(get_db)):
             continue
         course_data = EnrolledCourseOut.model_validate(course)
         course_data.instructor_name = instructor_map.get(course.instructor_id)
+        avg_rating, rev_count = rating_stats.get(course.id, (0.0, 0))
+        course_data.average_rating = avg_rating
+        course_data.review_count = rev_count
         course_data.percent = _calculate_course_percent(db, user_id, course.id)
         course_data.enrolled_at = enrollment.enrolled_at
         results.append(course_data)

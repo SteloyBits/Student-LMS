@@ -61,6 +61,33 @@ function esc(value) {
     return div.innerHTML;
 }
 
+function renderStarsString(ratingValue) {
+    const filled = Math.max(0, Math.min(5, Math.round(Number(ratingValue) || 0)));
+    return "★".repeat(filled) + "☆".repeat(5 - filled);
+}
+
+function renderCourseRatingBadge(course) {
+    const count = Number(course && course.review_count) || 0;
+    const avg = Number(course && course.average_rating) || 0;
+    if (count > 0) {
+        const formattedAvg = avg.toFixed(1);
+        const label = count === 1 ? "1 review" : `${count} reviews`;
+        return `
+            <div class="course-rating-row" aria-label="Rated ${formattedAvg} out of 5 from ${label}">
+                <span class="rating-stars" aria-hidden="true">${renderStarsString(avg)}</span>
+                <strong class="rating-score">${formattedAvg}</strong>
+                <span class="rating-count">(${label})</span>
+            </div>
+        `;
+    }
+    return `
+        <div class="course-rating-row is-unrated" aria-label="No ratings yet">
+            <span class="rating-stars" aria-hidden="true">☆☆☆☆☆</span>
+            <span class="rating-count">No ratings yet</span>
+        </div>
+    `;
+}
+
 function getStoredUserId() {
     const rawId = localStorage.getItem("user_id");
     if (rawId && !Number.isNaN(Number(rawId))) {
@@ -552,6 +579,7 @@ async function hydrateLandingCourses() {
                             <span class="course-card-thumb-badge">${esc(course.category || "General")}</span>
                         </div>
                         <h3>${esc(course.title)}</h3>
+                        ${renderCourseRatingBadge(course)}
                         <p>${esc(course.description)}</p>
                         <p style="font-size:14px;margin-bottom:15px;"><strong>Instructor:</strong> ${esc(course.instructor_name || "Unassigned")}</p>
                         <a href="course-details.html?id=${course.id}">View Course →</a>
@@ -590,6 +618,8 @@ async function hydrateLandingCourses() {
 }
 
 window.getCourseCoverImage = getCourseCoverImage;
+window.renderStarsString = renderStarsString;
+window.renderCourseRatingBadge = renderCourseRatingBadge;
 window.getUserRole = getUserRole;
 window.canCreateCourses = canCreateCourses;
 window.isAdminUser = isAdminUser;

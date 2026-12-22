@@ -5,6 +5,16 @@ const progressBarEl = document.getElementById("progressBar");
 const progressTextEl = document.getElementById("progressText");
 const materialsList = document.getElementById("materialsList");
 const backNavLink = document.getElementById("backNavLink");
+const reviewsSection = document.getElementById("reviewsSection");
+const reviewsContainer = document.getElementById("reviewsContainer");
+
+const STAR_LABELS = {
+    1: "1 Star — Needs Improvement",
+    2: "2 Stars — Fair",
+    3: "3 Stars — Good",
+    4: "4 Stars — Very Good",
+    5: "5 Stars — Excellent",
+};
 
 function updateBackLink(isLoggedIn) {
     if (!backNavLink) return;
@@ -24,6 +34,8 @@ let currentCourse = null;
 let currentMaterials = [];
 let completedMaterialIds = new Set();
 let isEnrolled = false;
+let currentReviewSummary = null;
+let selectedStarRating = 0;
 
 function setProgressUI(percent, subtitle = null) {
     const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
@@ -63,6 +75,7 @@ function renderCatalogCard(c, userId, enrollMap) {
                 <span class="course-card-thumb-badge">${esc(c.category || "General")}</span>
             </div>
             <h3>${esc(c.title)}</h3>
+            ${renderCourseRatingBadge(c)}
             <p>${esc(c.description)}</p>
             <p><strong>Instructor:</strong> ${esc(c.instructor_name || "Unassigned")}</p>
             ${progressBlock}
@@ -94,6 +107,9 @@ async function enrollFromCatalog(targetCourseId) {
 }
 
 async function loadCourseCatalog() {
+    if (reviewsSection) {
+        reviewsSection.style.display = "none";
+    }
     courseTitleEl.textContent = "Courses";
     courseDescriptionEl.textContent =
         "Continue your enrolled courses or explore new subjects below.";
@@ -208,17 +224,25 @@ async function loadCourseDetails() {
         const verifiedUser = await waitForVerifiedSession();
         const userId = verifiedUser ? verifiedUser.id : null;
         updateBackLink(Boolean(userId));
-        const [course, materials, enrollments, progressRows] = await Promise.all([
+        const [course, materials, enrollments, progressRows, reviewSummary] = await Promise.all([
             apiRequest(`/courses/${courseId}`),
             apiRequest(`/courses/${courseId}/materials`),
             userId ? apiRequest(`/users/${userId}/enrollments`).catch(() => []) : Promise.resolve([]),
             userId
                 ? apiRequest(`/courses/${courseId}/progress?user_id=${userId}`).catch(() => [])
                 : Promise.resolve([]),
+            apiRequest(`/courses/${courseId}/reviews`).catch(() => ({
+                course_id: courseId,
+                average_rating: 0,
+                review_count: 0,
+                rating_distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+                reviews: [],
+            })),
         ]);
 
         currentCourse = course;
         currentMaterials = materials || [];
+        currentReviewSummary = reviewSummary;
         isEnrolled = (enrollments || []).some((item) => item.id === courseId);
         completedMaterialIds = new Set(
             (progressRows || [])
@@ -229,7 +253,11 @@ async function loadCourseDetails() {
         renderCourseHeader(verifiedUser);
         renderMaterials(verifiedUser);
         updateCourseProgress();
+        renderReviewsSection(verifiedUser);
     } catch (err) {
+        if (reviewsSection) {
+            reviewsSection.style.display = "none";
+        }
         courseTitleEl.textContent = "Course Not Found";
         courseDescriptionEl.textContent = "";
         setProgressUI(0);
@@ -245,6 +273,11 @@ function renderCourseHeader(verifiedUser) {
         ? `<span style="display:inline-block;background:#e0e7ff;color:#4338ca;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:bold;margin-right:10px;">${esc(currentCourse.category)}</span>`
         : "";
     const instructorBadge = `<span style="display:inline-block;background:#f1f5f9;color:#334155;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:bold;">Instructor: ${esc(currentCourse.instructor_name || "Unassigned")}</span>`;
+    const revCount = Number(currentCourse.review_count) || 0;
+    const revAvg = Number(currentCourse.average_rating) || 0;
+    const ratingHeaderPill = revCount > 0
+        ? `<a href="#reviewsSection" class="course-header-rating-pill"><span class="rating-stars">${renderStarsString(revAvg)}</span> <strong>${revAvg.toFixed(1)}</strong> (${revCount} ${revCount === 1 ? "review" : "reviews"})</a>`
+        : `<a href="#reviewsSection" class="course-header-rating-pill is-unrated">☆ No reviews yet</a>`;
 
     let controlsHtml = "";
     if (canManage) {
@@ -270,7 +303,7 @@ function renderCourseHeader(verifiedUser) {
     }
 
     courseDescriptionEl.innerHTML = `
-        <div style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">${categoryBadge}${instructorBadge}</div>
+        <div style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">${categoryBadge}${instructorBadge}${ratingHeaderPill}</div>
         <div>${esc(currentCourse.description)}</div>
         ${controlsHtml}
     `;
@@ -491,12 +524,322 @@ async function handleDeleteCourse() {
     }
 }
 
+function getInitials(name) {
+    const parts = String(name || "Learner")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (!parts.length) return "L";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function formatReviewDate(isoStr) {
+    if (!isoStr) return "Recently";
+    const dt = new Date(isoStr);
+    if (Number.isNaN(dt.getTime())) return "Recently";
+    return dt.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
+}
+
+function renderReviewsSection(verifiedUser) {
+    if (!reviewsSection || !reviewsContainer || !currentCourse) return;
+    reviewsSection.style.display = "block";
+
+    const summary = currentReviewSummary || {
+        average_rating: 0,
+        review_count: 0,
+        rating_distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+        reviews: [],
+    };
+    const count = Number(summary.review_count) || 0;
+    const avg = Number(summary.average_rating) || 0;
+    const dist = summary.rating_distribution || {};
+    const reviews = Array.isArray(summary.reviews) ? summary.reviews : [];
+
+    const userId = verifiedUser ? Number(verifiedUser.id) : null;
+    const isAdmin = isAdminUser(verifiedUser);
+    const isCourseOwner =
+        userId !== null && Number(currentCourse.instructor_id) === userId;
+    const myReview = userId
+        ? reviews.find((r) => Number(r.user_id) === userId) || null
+        : null;
+
+    selectedStarRating = myReview ? Number(myReview.rating) : 0;
+
+    const distRowsHtml = [5, 4, 3, 2, 1]
+        .map((star) => {
+            const starCount = Number(dist[star] ?? dist[String(star)]) || 0;
+            const pct = count > 0 ? Math.round((starCount / count) * 100) : 0;
+            return `
+                <div class="rating-dist-row">
+                    <span class="rating-dist-label">${star} ★</span>
+                    <div class="rating-dist-bar">
+                        <div class="rating-dist-fill" style="width: ${pct}%"></div>
+                    </div>
+                    <span class="rating-dist-count">${starCount}</span>
+                </div>
+            `;
+        })
+        .join("");
+
+    let composerHtml = "";
+    if (!userId) {
+        const nextParam = encodeURIComponent(`course-details.html?id=${courseId}`);
+        composerHtml = `
+            <div class="review-composer-callout">
+                <h3>Share Your Feedback</h3>
+                <p><a href="login.html?next=${nextParam}">Sign in</a> and enroll in this course to rate it and write a review.</p>
+            </div>
+        `;
+    } else if (isCourseOwner) {
+        composerHtml = `
+            <div class="review-composer-callout">
+                <h3>Instructor View</h3>
+                <p>You are the instructor for this course. Enrolled learners can rate and review your course below.</p>
+            </div>
+        `;
+    } else if (!isEnrolled && !isAdmin) {
+        composerHtml = `
+            <div class="review-composer-callout">
+                <h3>Want to Rate This Course?</h3>
+                <p>Enroll in this course to unlock the 1–5 star rating selector and share your learning experience.</p>
+                <button type="button" onclick="handleEnroll()" class="primary-btn" style="border:none;cursor:pointer;font-size:14px;margin-top:8px;">Enroll to Review</button>
+            </div>
+        `;
+    } else {
+        const existingComment = myReview && myReview.comment ? myReview.comment : "";
+        const starBtns = [1, 2, 3, 4, 5]
+            .map(
+                (star) => `
+                <button
+                    type="button"
+                    class="star-picker-btn${star <= selectedStarRating ? " active" : ""}"
+                    data-star="${star}"
+                    aria-label="Rate ${star} out of 5 stars"
+                >★</button>
+            `
+            )
+            .join("");
+
+        composerHtml = `
+            <form id="courseReviewForm" class="review-composer-form">
+                <h3>${myReview ? "Update Your Review" : "Rate & Review This Course"}</h3>
+                <div class="star-picker-wrap">
+                    <div class="star-picker" id="starPickerGroup" role="radiogroup" aria-label="Course star rating">
+                        ${starBtns}
+                    </div>
+                    <span class="star-picker-status" id="starPickerStatus">
+                        ${selectedStarRating ? STAR_LABELS[selectedStarRating] : "Select a star rating (1–5)"}
+                    </span>
+                </div>
+                <textarea
+                    id="reviewCommentInput"
+                    rows="3"
+                    maxlength="600"
+                    placeholder="What stood out about the lessons, pacing, or projects? (Optional, max 600 chars)"
+                >${esc(existingComment)}</textarea>
+                <div class="review-form-actions">
+                    <button type="submit" id="reviewSubmitBtn" class="primary-btn" style="border:none;cursor:pointer;font-size:14px;">
+                        ${myReview ? "Update Review" : "Submit Review"}
+                    </button>
+                    ${
+                        myReview
+                            ? `<button type="button" id="deleteMyReviewBtn" class="btn-review-delete">Delete My Review</button>`
+                            : ""
+                    }
+                </div>
+                <p id="reviewFormFeedback" class="review-form-feedback"></p>
+            </form>
+        `;
+    }
+
+    const reviewsFeedHtml = reviews.length
+        ? `<div class="reviews-feed">
+               ${reviews
+                   .map((rev) => {
+                       const isMine = userId !== null && Number(rev.user_id) === userId;
+                       const canRemove = isMine || isAdmin;
+                       return `
+                           <article class="review-item-card${isMine ? " is-own-review" : ""}">
+                               <div class="review-item-header">
+                                   <div class="review-author-block">
+                                       <div class="review-avatar">${esc(getInitials(rev.reviewer_name))}</div>
+                                       <div>
+                                           <div class="review-author-name">
+                                               ${esc(rev.reviewer_name || "Learner")}
+                                               ${isMine ? '<span class="review-you-pill">You</span>' : ""}
+                                           </div>
+                                           <div class="review-date">${esc(formatReviewDate(rev.updated_at || rev.created_at))}</div>
+                                       </div>
+                                   </div>
+                                   <div class="review-item-rating">
+                                       <span class="rating-stars">${renderStarsString(rev.rating)}</span>
+                                       <strong>${Number(rev.rating).toFixed(1)}</strong>
+                                   </div>
+                               </div>
+                               ${
+                                   rev.comment
+                                       ? `<p class="review-item-comment">${esc(rev.comment)}</p>`
+                                       : `<p class="review-item-comment is-empty">Rated ${rev.rating} out of 5 stars</p>`
+                               }
+                               ${
+                                   canRemove
+                                       ? `<div class="review-item-footer">
+                                              <button type="button" class="btn-review-inline-delete" onclick="handleDeleteReview(${rev.id})">Delete</button>
+                                          </div>`
+                                       : ""
+                               }
+                           </article>
+                       `;
+                   })
+                   .join("")}
+           </div>`
+        : `<p class="reviews-empty-state">No learner reviews yet. Be the first to rate this course!</p>`;
+
+    reviewsContainer.innerHTML = `
+        <div class="reviews-overview-grid">
+            <div class="reviews-summary-box">
+                <div class="reviews-score-column">
+                    <div class="reviews-big-score">${count > 0 ? avg.toFixed(1) : "—"}</div>
+                    <div class="rating-stars reviews-big-stars">${renderStarsString(avg)}</div>
+                    <div class="reviews-total-caption">
+                        ${count === 0 ? "No ratings yet" : `${count} ${count === 1 ? "rating" : "ratings"}`}
+                    </div>
+                </div>
+                <div class="reviews-dist-column">
+                    ${distRowsHtml}
+                </div>
+            </div>
+            <div class="reviews-composer-box">
+                ${composerHtml}
+            </div>
+        </div>
+        ${reviewsFeedHtml}
+    `;
+
+    wireReviewComposerInteractions();
+}
+
+function wireReviewComposerInteractions() {
+    const pickerGroup = document.getElementById("starPickerGroup");
+    const statusEl = document.getElementById("starPickerStatus");
+    const reviewForm = document.getElementById("courseReviewForm");
+    const deleteMyBtn = document.getElementById("deleteMyReviewBtn");
+
+    if (pickerGroup) {
+        const starButtons = Array.from(pickerGroup.querySelectorAll(".star-picker-btn"));
+        const paintStars = (activeRating) => {
+            starButtons.forEach((btn) => {
+                const starVal = Number(btn.dataset.star);
+                btn.classList.toggle("active", starVal <= activeRating);
+            });
+            if (statusEl) {
+                statusEl.textContent = activeRating
+                    ? STAR_LABELS[activeRating]
+                    : "Select a star rating (1–5)";
+            }
+        };
+
+        starButtons.forEach((btn) => {
+            btn.addEventListener("mouseenter", () => {
+                paintStars(Number(btn.dataset.star));
+            });
+            btn.addEventListener("click", () => {
+                selectedStarRating = Number(btn.dataset.star);
+                paintStars(selectedStarRating);
+            });
+        });
+
+        pickerGroup.addEventListener("mouseleave", () => {
+            paintStars(selectedStarRating);
+        });
+    }
+
+    if (reviewForm) {
+        reviewForm.addEventListener("submit", handleReviewSubmit);
+    }
+    if (deleteMyBtn) {
+        deleteMyBtn.addEventListener("click", handleDeleteOwnReview);
+    }
+}
+
+async function refreshReviewsAndCourseMeta() {
+    const verifiedUser = await waitForVerifiedSession();
+    const [updatedCourse, updatedSummary] = await Promise.all([
+        apiRequest(`/courses/${courseId}`),
+        apiRequest(`/courses/${courseId}/reviews`),
+    ]);
+    currentCourse = updatedCourse;
+    currentReviewSummary = updatedSummary;
+    renderCourseHeader(verifiedUser);
+    renderReviewsSection(verifiedUser);
+}
+
+async function handleReviewSubmit(event) {
+    event.preventDefault();
+    const feedbackEl = document.getElementById("reviewFormFeedback");
+    const submitBtn = document.getElementById("reviewSubmitBtn");
+    const commentInput = document.getElementById("reviewCommentInput");
+
+    if (!selectedStarRating || selectedStarRating < 1 || selectedStarRating > 5) {
+        if (feedbackEl) {
+            feedbackEl.textContent = "Please click a star (1 to 5) before submitting your review.";
+            feedbackEl.style.color = "#dc2626";
+        }
+        return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+        await apiRequest(`/courses/${courseId}/reviews`, "POST", {
+            rating: selectedStarRating,
+            comment: commentInput ? commentInput.value.trim() : "",
+        });
+        await refreshReviewsAndCourseMeta();
+        const refreshedFeedback = document.getElementById("reviewFormFeedback");
+        if (refreshedFeedback) {
+            refreshedFeedback.textContent = "Your review has been saved!";
+            refreshedFeedback.style.color = "#16a34a";
+        }
+    } catch (err) {
+        if (feedbackEl) {
+            feedbackEl.textContent = err.message;
+            feedbackEl.style.color = "#dc2626";
+        }
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+}
+
+async function handleDeleteOwnReview() {
+    try {
+        await apiRequest(`/courses/${courseId}/reviews/me`, "DELETE");
+        await refreshReviewsAndCourseMeta();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function handleDeleteReview(reviewId) {
+    try {
+        await apiRequest(`/courses/${courseId}/reviews/${reviewId}`, "DELETE");
+        await refreshReviewsAndCourseMeta();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
 window.enrollFromCatalog = enrollFromCatalog;
 window.handleEnroll = handleEnroll;
 window.handleUnenroll = handleUnenroll;
 window.toggleMaterial = toggleMaterial;
 window.handleDeleteMaterial = handleDeleteMaterial;
 window.handleDeleteCourse = handleDeleteCourse;
+window.handleDeleteReview = handleDeleteReview;
 
 window.addEventListener("lms:auth-changed", () => {
     loadCourseDetails();

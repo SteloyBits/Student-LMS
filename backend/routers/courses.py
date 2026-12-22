@@ -6,8 +6,9 @@ from sqlmodel import Session, select
 
 try:
     from backend.database import get_db
-    from backend.models import Course, Enrollment, Material, Progress, User, UserRole
+    from backend.models import Course, Enrollment, Material, Progress, Review, User, UserRole
     from backend.routers.auth import get_user_role, require_roles
+    from backend.routers.reviews import ensure_reviews_table, get_course_rating_stats
     from backend.schemas.user_course import (
         CourseAssignInstructor,
         CourseCreate,
@@ -18,8 +19,9 @@ except ModuleNotFoundError as exc:
     if exc.name != "backend" and not (exc.name or "").startswith("backend."):
         raise
     from database import get_db
-    from models import Course, Enrollment, Material, Progress, User, UserRole
+    from models import Course, Enrollment, Material, Progress, Review, User, UserRole
     from routers.auth import get_user_role, require_roles
+    from routers.reviews import ensure_reviews_table, get_course_rating_stats
     from schemas.user_course import (
         CourseAssignInstructor,
         CourseCreate,
@@ -30,13 +32,27 @@ except ModuleNotFoundError as exc:
 router = APIRouter(prefix="/courses", tags=["Courses"])
 
 
-def _serialize_course(db: Session, course: Course, instructor_map: Optional[dict[int, str]] = None) -> CourseOut:
+def _serialize_course(
+    db: Session,
+    course: Course,
+    instructor_map: Optional[dict[int, str]] = None,
+    rating_stats: Optional[dict[int, tuple[float, int]]] = None,
+) -> CourseOut:
     data = CourseOut.model_validate(course)
     if instructor_map is not None:
         data.instructor_name = instructor_map.get(course.instructor_id)
     elif course.instructor_id is not None:
         instructor = db.get(User, course.instructor_id)
         data.instructor_name = instructor.full_name if instructor else None
+
+    stats = (
+        rating_stats
+        if rating_stats is not None
+        else (get_course_rating_stats(db, [course.id]) if course.id is not None else {})
+    )
+    avg_rating, rev_count = stats.get(course.id, (0.0, 0))
+    data.average_rating = avg_rating
+    data.review_count = rev_count
     return data
 
 
@@ -50,7 +66,10 @@ def _serialize_courses(db: Session, courses: list[Course]) -> list[CourseOut]:
         else []
     )
     instructor_map = {u.id: u.full_name for u in instructors if u.id is not None}
-    return [_serialize_course(db, c, instructor_map) for c in courses]
+    rating_stats = get_course_rating_stats(
+        db, [c.id for c in courses if c.id is not None]
+    )
+    return [_serialize_course(db, c, instructor_map, rating_stats) for c in courses]
 
 
 def _assert_can_manage_course(db: Session, current_user: User, course: Course) -> None:
@@ -227,6 +246,9 @@ def delete_course(
 
     _assert_can_manage_course(db, current_user, course)
 
+    ensure_reviews_table(db)
+    for row in db.exec(select(Review).where(Review.course_id == course_id)).all():
+        db.delete(row)
     for row in db.exec(select(Progress).where(Progress.course_id == course_id)).all():
         db.delete(row)
     for row in db.exec(select(Enrollment).where(Enrollment.course_id == course_id)).all():
