@@ -18,7 +18,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from backend import database
 from backend.database import create_tables, get_db
-from backend.routers import auth, courses, enrollments, materials, progress
+from backend.routers import auth, courses, enrollments, materials, progress, reviews
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +181,7 @@ app.include_router(courses.router)
 app.include_router(materials.router)
 app.include_router(enrollments.router)
 app.include_router(progress.router)
+app.include_router(reviews.router)
 
 # Serve frontend locally via FastAPI; on Vercel, static assets are served by Vercel's CDN
 FRONTEND_DIR = ROOT_DIR / "frontend"

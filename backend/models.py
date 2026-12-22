@@ -105,3 +105,25 @@ class Progress(SQLModel, table=True):
             onupdate=func.now(),
         ),
     )
+
+
+class Review(SQLModel, table=True):
+    __tablename__ = "reviews"
+
+    id: Optional[int] = Field(default=None, primary_key=True, index=True)
+    course_id: int = Field(foreign_key="courses.id", index=True, nullable=False)
+    user_id: int = Field(foreign_key="users.id", index=True, nullable=False)
+    rating: int = Field(ge=1, le=5, nullable=False)
+    comment: Optional[str] = Field(default=None, max_length=600)
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(TIMESTAMP(timezone=True), server_default=func.now()),
+    )
+    updated_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(
+            TIMESTAMP(timezone=True),
+            server_default=func.now(),
+            onupdate=func.now(),
+        ),
+    )

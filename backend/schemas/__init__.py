@@ -1,11 +1,14 @@
 try:
     from backend.schemas.learning import (
+        CourseReviewSummary,
         EnrolledCourseOut,
         EnrollmentCreate,
         EnrollmentOut,
         ProgressCreate,
         ProgressOut,
         ProgressUpdate,
+        ReviewCreate,
+        ReviewOut,
     )
     from backend.schemas.user_course import (
         CourseAssignInstructor,
@@ -23,14 +26,19 @@ try:
         UserRoleUpdate,
         UserUpdate,
     )
-except ImportError:
+except ModuleNotFoundError as exc:
+    if exc.name != "backend" and not (exc.name or "").startswith("backend."):
+        raise
     from schemas.learning import (
+        CourseReviewSummary,
         EnrolledCourseOut,
         EnrollmentCreate,
         EnrollmentOut,
         ProgressCreate,
         ProgressOut,
         ProgressUpdate,
+        ReviewCreate,
+        ReviewOut,
     )
     from schemas.user_course import (
         CourseAssignInstructor,
@@ -70,4 +78,7 @@ __all__ = [
     "ProgressCreate",
     "ProgressUpdate",
     "ProgressOut",
+    "ReviewCreate",
+    "ReviewOut",
+    "CourseReviewSummary",
 ]
